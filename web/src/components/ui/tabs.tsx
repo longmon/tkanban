@@ -1,0 +1,30 @@
+import * as React from "react";
+// animate-ui：与 radix-ui 同 API 的动画版原语。TabsList 内置滑动指示块（复制选中 Trigger 的底色/描边/阴影并滑过去），TabsContent 交叉淡入
+import { Tabs as TabsPrimitive } from "@animate-ui/react/primitives/radix-ui";
+import { cn } from "@/lib/utils";
+
+function Tabs({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Root>) {
+  return <TabsPrimitive.Root data-slot="tabs" className={cn("flex flex-col gap-2", className)} {...props} />;
+}
+function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
+  return (
+    <TabsPrimitive.List data-slot="tabs-list"
+      className={cn("relative inline-flex h-9 w-fit items-center justify-center rounded-lg bg-muted/85 p-[3px] text-muted-foreground shadow-[shadow:var(--shadow-clay-well)]", className)}
+      {...props} />
+  );
+}
+function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
+  return (
+    <TabsPrimitive.Trigger data-slot="tabs-trigger"
+      className={cn(
+        "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap text-foreground transition-[color,background-color,border-color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/80 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-white/75 data-[state=active]:bg-card data-[state=active]:bg-[image:var(--card-grad)] data-[state=active]:shadow-[shadow:var(--shadow-clay-pill)] dark:text-muted-foreground dark:data-[state=active]:border-white/[0.09] dark:data-[state=active]:bg-accent dark:data-[state=active]:bg-[image:linear-gradient(180deg,#28334b_0%,#1f283c_100%)] dark:data-[state=active]:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        className,
+      )}
+      {...props} />
+  );
+}
+function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Content>) {
+  return <TabsPrimitive.Content data-slot="tabs-content" className={cn("flex-1 outline-none", className)} {...props} />;
+}
+
+export { Tabs, TabsList, TabsTrigger, TabsContent };

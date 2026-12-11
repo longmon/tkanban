@@ -1,0 +1,95 @@
+/* 编辑器局部覆盖；颜色和字体沿用 theme.css 的亮暗 token。 */
+.md-editor__frame {
+  position: relative;
+  min-width: 0;
+  height: 218px;
+}
+.md-editor--lg .md-editor__frame {
+  /* 编辑器上方（顶栏、标题、字段）+ 下方操作栏，整体不超出视口；页面可用 --md-editor-offset 给出实际占用，矮屏保底 360px。 */
+  height: max(360px, calc(100dvh - var(--md-editor-offset, 350px)));
+}
+@media (min-width: 1100px) {
+  /* 事项 / Bug 表单：操作栏紧贴编辑器作底栏，编辑器下边框由操作栏上边的分隔线代替 */
+  .form-with-bar .md-editor--lg .vditor {
+    border-bottom-width: 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+}
+.md-editor__mount,
+.md-editor__mount > div {
+  height: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.md-editor__status {
+  position: absolute;
+  inset: 16px;
+  pointer-events: none;
+}
+.md-editor .vditor {
+  --border-color: var(--input);
+  --second-color: var(--muted-foreground);
+  --panel-background-color: var(--popover);
+  --panel-shadow: 0 8px 24px rgb(22 26 51 / .1);
+  --toolbar-background-color: var(--muted);
+  --toolbar-icon-color: var(--muted-foreground);
+  --toolbar-icon-hover-color: var(--primary);
+  --textarea-background-color: var(--card);
+  --textarea-text-color: var(--foreground);
+  --heading-border-color: var(--border);
+  --blockquote-color: var(--muted-foreground);
+  border-radius: var(--radius);
+  font-family: var(--font-body);
+  overflow: hidden;
+}
+.md-editor .vditor:focus-within {
+  border-color: var(--primary);
+}
+.md-editor .vditor-toolbar {
+  flex-wrap: wrap;
+  padding-inline: 6px !important;
+}
+.md-editor .vditor-content,
+.md-editor .vditor-ir,
+.md-editor .vditor-sv,
+.md-editor .vditor-wysiwyg,
+.md-editor .vditor-preview {
+  min-width: 0;
+  min-height: 0;
+}
+.md-editor .vditor-reset {
+  color: var(--foreground);
+  background-color: var(--card);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.md-editor .vditor-ir pre.vditor-reset,
+.md-editor .vditor-wysiwyg pre.vditor-reset,
+.md-editor .vditor-sv {
+  padding: 12px 16px !important;
+}
+.md-editor .vditor-preview .vditor-reset {
+  padding: 12px 16px;
+}
+.md-editor .vditor-reset img {
+  max-width: 100%;
+}
+.md-editor .vditor-reset pre {
+  overflow-x: auto;
+}
+@media (max-width: 639px) {
+  .md-editor--lg .md-editor__frame {
+    height: 60dvh;
+  }
+  .md-editor .vditor-toolbar {
+    max-height: 112px;
+    overflow-y: auto;
+  }
+  .md-editor .vditor-toolbar .vditor-tooltipped::before,
+  .md-editor .vditor-toolbar .vditor-tooltipped::after {
+    display: none;
+  }
+}

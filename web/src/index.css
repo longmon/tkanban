@@ -1,0 +1,320 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./theme.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-body);
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foot: var(--sidebar-foot);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-input-border: var(--input-border);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-coral: var(--coral);
+  --color-coral-soft: var(--coral-soft);
+  --color-coral-ink: var(--coral-ink);
+  --color-mint: var(--mint);
+  --color-mint-soft: var(--mint-soft);
+  --color-mint-ink: var(--mint-ink);
+  --color-faint: var(--faint);
+  --color-primary-soft: var(--primary-soft);
+  --color-live: var(--live);
+  --color-live-ring: var(--live-ring);
+  /* 当前元素的页面类型色（[data-tone=vote] 等设置 --tone*）：bg-tone-f / bg-tone-l / text-tone-ink / bg-tone */
+  --color-tone: var(--tone);
+  --color-tone-f: var(--tone-f);
+  --color-tone-l: var(--tone-l);
+  --color-tone-ink: var(--tone-ink);
+  --ease-rise: var(--ease-rise);
+  --font-heading: var(--font-heading);
+  --shadow-card: var(--shadow-card);
+  --shadow-card-hover: var(--shadow-card-hover);
+  --shadow-island: var(--shadow-island);
+  --shadow-primary: var(--shadow-primary);
+  --shadow-primary-press: var(--shadow-primary-press);
+  --shadow-clay-sm: var(--shadow-clay-sm);
+  --shadow-clay-pill: var(--shadow-clay-pill);
+  --shadow-clay-tile: var(--shadow-clay-tile);
+  --shadow-clay-well: var(--shadow-clay-well);
+  --shadow-pop: var(--shadow-pop);
+  --ease-standard: var(--ease-standard);
+  --ease-fluid: var(--ease-fluid);
+  --ease-pop: var(--ease-pop);
+  /* transition / transition-colors 等不写 duration 时的默认值 */
+  --default-transition-duration: var(--dur-base);
+  --default-transition-timing-function: var(--ease-standard);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-size: 14px;
+    line-height: 1.55;
+    background-image:
+      radial-gradient(960px circle at 12% -6%, rgb(74 92 240 / 0.065), transparent 65%),
+      radial-gradient(820px circle at 88% -4%, rgb(52 211 153 / 0.04), transparent 60%);
+    background-attachment: fixed;
+  }
+  .dark body {
+    background-image:
+      radial-gradient(960px circle at 12% -6%, rgb(110 130 255 / 0.08), transparent 65%),
+      radial-gradient(820px circle at 88% -4%, rgb(45 212 191 / 0.035), transparent 60%);
+  }
+  /* 极微细画册纸张 / 胶片颗粒肌理（纯内联 SVG data-URI，零外网请求、pointer-events: none、GPU 安全固定层） */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+    opacity: 0.018;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-size: 180px 180px;
+  }
+  .dark body::before {
+    opacity: 0.024;
+  }
+  code { @apply font-mono text-[0.88em]; }
+  /* 拉丁与数字 Onest、中文系统栈；标题字重 600，层级靠字号与颜色 */
+  h1, h2, h3, .font-heading { font-family: var(--font-heading); }
+  h1, h2 { letter-spacing: -0.02em; }
+  /* tw-animate-css 的进出动画（Select 弹层、chip 勾等）默认用统一缓动与时长；类名里写 duration-* 的仍以类名为准。Dialog / Dropdown / Tooltip / Tabs / Accordion 由 animate-ui（motion）驱动 */
+  .animate-in, .animate-out { --tw-ease: var(--ease-standard); --tw-duration: var(--dur-base); }
+}
+
+/* 页面类型 → 类型色（theme.css --t-*）。元素加 data-tone 后用 bg-tone-f / bg-tone-l / text-tone-ink / bg-tone */
+[data-tone=vote] { --tone: var(--t-vote); --tone-f: var(--t-vote-f); --tone-l: var(--t-vote-l); --tone-ink: var(--t-vote-ink); }
+[data-tone=form] { --tone: var(--t-form); --tone-f: var(--t-form-f); --tone-l: var(--t-form-l); --tone-ink: var(--t-form-ink); }
+[data-tone=report] { --tone: var(--t-report); --tone-f: var(--t-report-f); --tone-l: var(--t-report-l); --tone-ink: var(--t-report-ink); }
+[data-tone=flow] { --tone: var(--t-flow); --tone-f: var(--t-flow-f); --tone-l: var(--t-flow-l); --tone-ink: var(--t-flow-ink); }
+[data-tone=arch] { --tone: var(--t-arch); --tone-f: var(--t-arch-f); --tone-l: var(--t-arch-l); --tone-ink: var(--t-arch-ink); }
+[data-tone=book] { --tone: var(--t-book); --tone-f: var(--t-book-f); --tone-l: var(--t-book-l); --tone-ink: var(--t-book-ink); }
+/* 接口文档使用专属低饱和印刷紫 --t-api*，AI 知识库使用暖金 --t-aikb* */
+[data-tone=api] { --tone: var(--t-api); --tone-f: var(--t-api-f); --tone-l: var(--t-api-l); --tone-ink: var(--t-api-ink); }
+[data-tone=task] { --tone: var(--t-task); --tone-f: var(--t-task-f); --tone-l: var(--t-task-l); --tone-ink: var(--t-task-ink); }
+[data-tone=aikb] { --tone: var(--t-aikb); --tone-f: var(--t-aikb-f); --tone-l: var(--t-aikb-l); --tone-ink: var(--t-aikb-ink); }
+
+@layer components {
+  /* 管理端正文里的行内链接 */
+  .link { @apply text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground; }
+  /* agent 写的 markdown（TextContent / MarkDownRenderer / Callout 描述） */
+  .md { @apply text-sm leading-relaxed break-words; }
+  .md > :first-child { @apply mt-0; }
+  .md > :last-child { @apply mb-0; }
+  .md p { @apply my-2; }
+  /* 正文行宽限制在易读范围（约 80 个半角字符） */
+  .md :is(p, li, blockquote) { @apply max-w-[80ch]; }
+  .md a { @apply underline underline-offset-4; }
+  .md strong { @apply font-semibold; }
+  .md ul { @apply my-2 list-disc pl-5; }
+  .md ol { @apply my-2 list-decimal pl-5; }
+  .md li { @apply my-0.5; }
+  .md h1 { @apply mt-4 mb-2 text-xl font-semibold tracking-tight; }
+  .md h2 { @apply mt-4 mb-2 text-lg font-semibold tracking-tight; }
+  .md h3, .md h4 { @apply mt-3 mb-1.5 text-base font-semibold; }
+  .md blockquote { @apply my-2 border-l-2 pl-3 text-muted-foreground; }
+  .md code { @apply rounded bg-muted px-1 py-0.5; }
+  .md :where(.code-block) { @apply my-2 rounded-md bg-muted text-xs; }
+  .md pre { @apply p-3; }
+  .md pre code { @apply bg-transparent p-0; }
+  .md table { @apply my-2 w-full text-sm; }
+  .md th, .md td { @apply border-b px-2 py-1.5 text-left; }
+  .md hr { @apply my-4; }
+}
+
+/* 动效（时长/缓动见 theme.css，规范见 docs/design-system.md §5）。静止时外观不变，只在交互/数据变化时出现 */
+@keyframes page-enter { from { opacity: 0; transform: translateY(4px); } }
+@keyframes shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+@keyframes check-draw { from { stroke-dashoffset: 24; } }
+@keyframes submit-glow { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 45%, transparent); } to { box-shadow: 0 0 0 10px transparent; } }
+@keyframes bar-grow { from { transform: scaleX(0); } }
+@keyframes flash-bg { from { background-color: color-mix(in srgb, var(--primary) 12%, transparent); } }
+/* 票卡填充从底部（竖排大行从左侧）涨到票数高度 */
+@keyframes rise-y { from { transform: scaleY(0); } }
+@keyframes rise-x { from { transform: scaleX(0); } }
+@layer components {
+  .page-enter { animation: page-enter var(--dur-slow) var(--ease-standard) backwards; }
+  .shake { animation: shake 300ms var(--ease-standard); }
+  /* 列表依次入场：每项错开 30ms，第 9 项起同时（总长 ≤ 540ms）；列表容器换 key 时重播；与群组列表行容器 .list 分开命名 */
+  .stagger > * { animation: rise 300ms var(--ease-standard) backwards; }
+  .stagger > :nth-child(2) { animation-delay: 30ms; }
+  .stagger > :nth-child(3) { animation-delay: 60ms; }
+  .stagger > :nth-child(4) { animation-delay: 90ms; }
+  .stagger > :nth-child(5) { animation-delay: 120ms; }
+  .stagger > :nth-child(6) { animation-delay: 150ms; }
+  .stagger > :nth-child(7) { animation-delay: 180ms; }
+  .stagger > :nth-child(8) { animation-delay: 210ms; }
+  .stagger > :nth-child(n + 9) { animation-delay: 240ms; }
+  /* 骨架屏微光：在 bg-muted 上扫过一道浅色高光，1.4s 一轮 */
+  .skeleton-shimmer {
+    background-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--card) 60%, transparent) 50%, transparent 100%);
+    background-size: 200% 100%; background-repeat: no-repeat;
+    animation: shimmer 1.4s linear infinite;
+  }
+  /* 勾描边画出（lucide Check 路径长约 22.6） */
+  .check-draw path { stroke-dasharray: 24; animation: check-draw 180ms var(--ease-standard) 40ms backwards; }
+  /* 提交成功：按钮外一圈 480ms 淡绿柔光 */
+  .submit-glow { position: relative; }
+  .submit-glow::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; animation: submit-glow 480ms var(--ease-standard) forwards; }
+  /* 结果条首次出现时从 0 生长；新数据到达时整行闪一下底色 */
+  .bar-grow { transform-origin: left center; animation: bar-grow 360ms var(--ease-standard); }
+  .flash-bg { animation: flash-bg 600ms var(--ease-standard); }
+  /* 票卡填充：出现时 500ms 涨到位，之后票数变化时高度/宽度 400ms 过渡 */
+  .ticket-fill { animation: rise-y var(--dur-flip) var(--ease-rise) both; transition: height 400ms var(--ease-rise), width 400ms var(--ease-rise); }
+  .ticket-fill.origin-left { animation-name: rise-x; }
+}
+/* 按钮：按下 75ms 缩到 .97（button.tsx），松开时位移/缩放走 320ms 弹簧，颜色/阴影仍是标准过渡。顺序与 button.tsx 的 transition-[…] 一致 */
+[data-slot=button]:not(:active) {
+  transition-duration: var(--dur-base), var(--dur-base), var(--dur-base), var(--dur-base), var(--dur-base), var(--dur-base), 320ms, 320ms;
+  transition-timing-function: var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--ease-spring), var(--ease-spring);
+}
+/* 格子→页面标题共享元素（router.tsx navigate 的 View Transitions）：标题 300ms 移到题头，其余内容交叉淡入 */
+::view-transition-group(page-title) { animation-duration: 300ms; animation-timing-function: var(--ease-standard); }
+::view-transition-old(page-title), ::view-transition-new(page-title) { animation-duration: 300ms; height: 100%; object-fit: none; object-position: left center; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--dur-slow); animation-timing-function: var(--ease-standard); }
+/* animate-ui 对话框入场是 perspective 翻转 + 模糊，播完后行内样式停在 "perspective(500px) rotateX(0deg) scale(1)" / "blur(0px)"，
+   3D 合成层会让静止时文字发虚；只在这个静止值上清掉（进出动画过程中值不同，不受影响） */
+[data-slot=dialog-content][style*="rotateX(0deg) scale(1)"] { transform: none !important; filter: none !important; }
+/* 脱框悬浮毛玻璃岛舱（如侧栏悬浮岛与顶部悬浮胶囊岛）；减弱透明偏好下回退为纯实卡片底 */
+@utility studio-island {
+  @apply rounded-[24px] bg-[var(--sidebar)] backdrop-blur-xl shadow-[var(--shadow-island)];
+  @media (prefers-reduced-transparency: reduce) {
+    @apply bg-card;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* Double-Bezel 双层同心圆角器物容器（外 26px / 内边距 6px = 内 20px 同心圆角） */
+@utility bezel-shell { @apply rounded-[26px] bg-black/[0.024] dark:bg-white/[0.03] p-1.5 ring-1 ring-black/[0.04] dark:ring-white/[0.05] transition-all duration-300; }
+@utility bezel-core { @apply rounded-[20px] bg-card text-card-foreground shadow-[var(--shadow-card)] transition-[box-shadow,transform] duration-300 ease-[var(--ease-fluid)]; }
+/* 单层轻盈艺术卡片（适合次要卡与管理面板）与灵动悬停微浮现 */
+@utility studio-card { @apply rounded-[22px] bg-card text-card-foreground shadow-[var(--shadow-card)] transition-[box-shadow,transform] duration-300 ease-[var(--ease-fluid)]; }
+@utility studio-float { @apply hover:-translate-y-[2px] hover:shadow-[var(--shadow-card-hover)]; }
+
+/* 兼容既有页面调用并整体升级为晨光漫反射空气影与柔和圆角 */
+@utility surface { @apply rounded-[20px] bg-card text-card-foreground shadow-card; }
+@utility clay-card { @apply rounded-[20px] bg-card text-card-foreground shadow-card transition-[box-shadow,transform] duration-300 ease-[var(--ease-fluid)]; }
+@utility clay-card-hover { @apply hover:-translate-y-[2px] hover:shadow-card-hover; }
+@utility clay-sm { @apply bg-card shadow-[var(--shadow-clay-sm)]; }
+@utility clay-pill { @apply bg-card shadow-[0_2px_8px_-1px_rgb(20_23_43/0.07),0_0_0_1px_rgb(20_23_43/0.05)] dark:bg-[#1b213a] dark:shadow-[var(--shadow-clay-pill)]; }
+@utility clay-tile { @apply shadow-[var(--shadow-clay-tile)]; }
+@utility clay-well { @apply bg-black/[0.035] dark:bg-white/[0.05] shadow-none; }
+/* 可点击卡片：悬停以空气光晕与轻柔微浮现反馈，键盘焦点有清晰焦点环 */
+@utility lift { @apply transition-[box-shadow,transform,border-color] duration-300 ease-[var(--ease-fluid)] outline-none hover:-translate-y-[2px] hover:shadow-card-hover focus-visible:ring-[3px] focus-visible:ring-ring/80; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; transition-delay: 0s !important; animation-delay: 0s !important; }
+  /* 减少动态：去掉位移/缩放，只保留颜色与阴影变化 */
+  [data-slot=button]:active, .lift:hover, .clay-card-hover:hover, .studio-float:hover, .page-enter, .shake, .stagger > *, .bar-grow, .ticket-fill { transform: none !important; translate: none !important; scale: none !important; }
+  .skeleton-shimmer, .flash-bg, .submit-glow::after, .check-draw path, .ticket-fill { animation: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
+/* 触控热区：窄屏下视觉尺寸不变，用伪元素把可点区域扩到至少 44×44（WCAG 2.5.5） */
+@layer components {
+  @media (width < 64rem) {
+    /* 放在 components 层：元素自带 absolute 等定位工具类时以工具类为准（同样能作伪元素的定位容器） */
+    .hit-44 { position: relative; }
+    .hit-44::after { content: ""; position: absolute; top: 50%; left: 50%; width: max(100%, 44px); height: max(100%, 44px); translate: -50% -50%; }
+  }
+}
+
+/* 管理端页面的结构类（颜色全部取 token） */
+@layer components {
+  .stack { @apply flex flex-col gap-3; }
+  .row { @apply flex items-center gap-2; }
+  .row.wrap { @apply flex-wrap; }
+  .toolbar { @apply gap-2 [&_[data-slot=input]]:max-w-sm [&_[data-slot=select-trigger]]:w-auto [&_[data-slot=select-trigger]]:min-w-40 [&_[data-slot=input]]:w-auto [&_[data-slot=input]]:min-w-0 [&_[data-slot=input]]:flex-[1_1_180px]; }
+  .muted { @apply text-muted-foreground; }
+  .small { @apply text-xs; }
+  .mono { @apply font-mono text-[0.92em]; }
+  .nowrap { @apply whitespace-nowrap; }
+  .wrap-any { @apply break-all; }
+  .form { @apply grid max-w-2xl gap-4; }
+  /* 宽屏布局：主列 + 右侧栏（新建表单等），xl 以下上下堆叠 */
+  .split { @apply grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]; }
+  /* 题头在长文栅格之外的详情页（知识库详情）：整页与「主栏 --read-max + 间距 + 392px 右栏」同宽，题头操作按钮不跑到屏幕最右 */
+  .read-page { @apply min-[1500px]:max-w-[calc(var(--read-max)+1.5rem+392px)]; }
+  /* 设置类面板分组：xl 起固定两列（1280 附近 auto-fit 放不下两个 480 会塌成一列）；1800 起按每列至少 480px 增列（auto-fit：面板少时不留空列） */
+  /* 断点写成原生 @media：@apply 里 min-[1800px] 会排到 xl 之前，被 xl 的两列覆盖 */
+  .cols-2 { @apply grid items-start gap-4; }
+  @media (width >= 80rem) { .cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (width >= 1800px) { .cols-2 { grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); } }
+  /* 列表上方的搜索/过滤框不随页面拉宽 */
+  .search { @apply max-w-md; }
+  .form-actions { @apply flex flex-wrap gap-2 pt-1; }
+  /* 事项 / Bug 新建编辑页的操作栏：页面比视口长时吸在视口底部（Sticky-Glass 例外：轻度毛玻璃）；
+     ≥1100 紧贴在正文编辑器下边框，作为编辑器的底栏（编辑器去掉下边框和下圆角，见 vditor.css .form-with-bar）；
+     1024 以下停在底部标签栏上方，输入框聚焦（虚拟键盘弹出）时取消吸底，不挡正在输入的内容 */
+  .form-actions-bar { @apply sticky bottom-0 z-30 grid gap-3 border-t bg-card/95 py-3 backdrop-blur-sm; }
+  @media (min-width: 1100px) {
+    .form-actions-bar { @apply gap-2 rounded-b-[var(--radius)] border border-input border-t-border px-3 py-2; }
+    .form-with-bar:has(.md-editor .vditor:focus-within) .form-actions-bar { @apply border-primary border-t-border; }
+  }
+  @media (max-width: 1023px) {
+    .form-actions-bar { bottom: calc(48px + max(8px, env(safe-area-inset-bottom))); }
+    form:has(:is(input, textarea, [contenteditable="true"]):focus) .form-actions-bar { position: static; }
+  }
+  .checks { @apply grid gap-2; }
+  .tab-intro { @apply text-[13px] text-muted-foreground; }
+  .sub-title { @apply mt-2 text-[13px] font-medium text-muted-foreground; }
+  .pick-row { @apply flex items-center justify-between gap-2 border-b py-2 text-sm last:border-0; }
+
+  /* 列表行（群组等）：无圆角，靠分隔线 */
+  .list { @apply grid border-t; }
+  .list-row { @apply grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-6 gap-y-2 border-b py-3.5 max-sm:grid-cols-[minmax(0,1fr)_auto]; }
+  .list-main { @apply flex min-w-0 flex-col gap-1.5; }
+  .list-title { @apply w-fit max-w-full truncate text-[15px] font-semibold text-foreground; }
+  a.list-title { @apply underline-offset-4 hover:underline; }
+  .list-meta { @apply flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-muted-foreground; }
+  .list-stat { @apply min-w-[72px] text-right text-[13px] whitespace-nowrap text-muted-foreground max-sm:min-w-0 max-sm:self-start; }
+  .list-stat b { @apply mr-0.5 font-semibold text-foreground tabular-nums; }
+  .list-actions { @apply flex justify-end gap-1.5 max-sm:col-span-full max-sm:flex-wrap max-sm:justify-start; }
+  .list-expand { @apply col-span-full mt-1.5 rounded-lg bg-muted/60 p-5 max-sm:p-4; }
+}
+
+/* 图表悬停高亮时系列透明度平滑过渡 */
+[data-slot=chart] :is(path, circle) { transition: fill-opacity var(--dur-base) var(--ease-standard), stroke-opacity var(--dur-base) var(--ease-standard); }
+
+/* toast：成功/失败图标着色，进出由 sonner 自带动画 */
+[data-sonner-toast][data-type=success] [data-icon] { color: var(--success); }
+[data-sonner-toast][data-type=error] [data-icon] { color: var(--destructive); }
+[data-sonner-toast] { box-shadow: var(--shadow-pop) !important; border-radius: 20px !important; }

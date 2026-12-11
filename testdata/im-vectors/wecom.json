@@ -1,0 +1,480 @@
+{
+  "_doc": "企业微信智能机器人长连接帧的共享测试向量：mcp/src/im/vectors.rs 与 server/tests/im_vectors.rs 都跑这一份。want 由 IM_VECTORS_REGEN=1 生成后人工核对。",
+  "cases": [
+    {
+      "name": "订阅帧",
+      "fn": "subscribe_frame",
+      "args": [
+        "r1",
+        "bot",
+        "sec"
+      ],
+      "want": {
+        "cmd": "aibot_subscribe",
+        "headers": {
+          "req_id": "r1"
+        },
+        "body": {
+          "bot_id": "bot",
+          "secret": "sec"
+        }
+      }
+    },
+    {
+      "name": "心跳帧",
+      "fn": "ping_frame",
+      "args": [
+        "r2"
+      ],
+      "want": {
+        "cmd": "ping",
+        "headers": {
+          "req_id": "r2"
+        }
+      }
+    },
+    {
+      "name": "流式结束帧",
+      "fn": "stream_frame",
+      "args": [
+        "cb",
+        "sid",
+        "你好！",
+        true
+      ],
+      "want": {
+        "cmd": "aibot_respond_msg",
+        "headers": {
+          "req_id": "cb"
+        },
+        "body": {
+          "msgtype": "stream",
+          "stream": {
+            "id": "sid",
+            "finish": true,
+            "content": "你好！"
+          }
+        }
+      }
+    },
+    {
+      "name": "流式中间帧",
+      "fn": "stream_frame",
+      "args": [
+        "cb",
+        "sid",
+        "思考中…",
+        false
+      ],
+      "want": {
+        "cmd": "aibot_respond_msg",
+        "headers": {
+          "req_id": "cb"
+        },
+        "body": {
+          "msgtype": "stream",
+          "stream": {
+            "id": "sid",
+            "finish": false,
+            "content": "思考中…"
+          }
+        }
+      }
+    },
+    {
+      "name": "确认卡片（空值行不显示）",
+      "fn": "card_frame",
+      "args": [
+        "cb",
+        {
+          "token": "tok",
+          "title": "确认报 Bug",
+          "lines": [
+            [
+              "项目",
+              "A"
+            ],
+            [
+              "描述",
+              ""
+            ],
+            [
+              "说明",
+              "含 *星号* 与 <尖括号>"
+            ]
+          ]
+        }
+      ],
+      "want": {
+        "cmd": "aibot_respond_msg",
+        "headers": {
+          "req_id": "cb"
+        },
+        "body": {
+          "msgtype": "template_card",
+          "template_card": {
+            "card_type": "button_interaction",
+            "main_title": {
+              "title": "确认报 Bug",
+              "desc": "10 分钟内有效，只有发起人本人可以确认"
+            },
+            "horizontal_content_list": [
+              {
+                "keyname": "项目",
+                "value": "A"
+              },
+              {
+                "keyname": "说明",
+                "value": "含 *星号* 与 <尖括号>"
+              }
+            ],
+            "task_id": "tok",
+            "button_list": [
+              {
+                "text": "确认",
+                "style": 1,
+                "key": "confirm:tok"
+              },
+              {
+                "text": "取消",
+                "style": 2,
+                "key": "cancel:tok"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "卡片终态：已取消",
+      "fn": "update_card_frame",
+      "args": [
+        "ev",
+        {
+          "token": "tok",
+          "title": "确认报 Bug",
+          "lines": [
+            [
+              "项目",
+              "A"
+            ],
+            [
+              "描述",
+              ""
+            ],
+            [
+              "说明",
+              "含 *星号* 与 <尖括号>"
+            ]
+          ]
+        },
+        "cancelled",
+        "https://k"
+      ],
+      "want": {
+        "cmd": "aibot_respond_update_msg",
+        "headers": {
+          "req_id": "ev"
+        },
+        "body": {
+          "response_type": "update_template_card",
+          "template_card": {
+            "card_type": "text_notice",
+            "main_title": {
+              "title": "确认报 Bug",
+              "desc": "已取消"
+            },
+            "horizontal_content_list": [
+              {
+                "keyname": "项目",
+                "value": "A"
+              },
+              {
+                "keyname": "说明",
+                "value": "含 *星号* 与 <尖括号>"
+              }
+            ],
+            "task_id": "tok",
+            "card_action": {
+              "type": 1,
+              "url": "https://k"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "卡片终态：已确认",
+      "fn": "update_card_frame",
+      "args": [
+        "ev",
+        {
+          "token": "tok",
+          "title": "确认报 Bug",
+          "lines": [
+            [
+              "项目",
+              "A"
+            ],
+            [
+              "描述",
+              ""
+            ],
+            [
+              "说明",
+              "含 *星号* 与 <尖括号>"
+            ]
+          ]
+        },
+        "confirmed:已执行",
+        "https://k"
+      ],
+      "want": {
+        "cmd": "aibot_respond_update_msg",
+        "headers": {
+          "req_id": "ev"
+        },
+        "body": {
+          "response_type": "update_template_card",
+          "template_card": {
+            "card_type": "text_notice",
+            "main_title": {
+              "title": "确认报 Bug",
+              "desc": "已确认：已执行"
+            },
+            "horizontal_content_list": [
+              {
+                "keyname": "项目",
+                "value": "A"
+              },
+              {
+                "keyname": "说明",
+                "value": "含 *星号* 与 <尖括号>"
+              }
+            ],
+            "task_id": "tok",
+            "card_action": {
+              "type": 1,
+              "url": "https://k"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "群聊 @机器人",
+      "fn": "parse",
+      "args": [
+        {
+          "cmd": "aibot_msg_callback",
+          "headers": {
+            "req_id": "R"
+          },
+          "body": {
+            "msgid": "M1",
+            "chatid": "G1",
+            "chattype": "group",
+            "from": {
+              "userid": "zhangsan"
+            },
+            "msgtype": "text",
+            "text": {
+              "content": "@看板助手 我的待办"
+            }
+          }
+        }
+      ],
+      "want": {
+        "kind": "msg",
+        "chat_type": "group",
+        "chat_id": "G1",
+        "sender": "zhangsan",
+        "text": "我的待办",
+        "msg_id": "M1",
+        "reply_ctx": "R",
+        "mentions_bot": true
+      }
+    },
+    {
+      "name": "单聊图文混排",
+      "fn": "parse",
+      "args": [
+        {
+          "cmd": "aibot_msg_callback",
+          "headers": {
+            "req_id": "R2"
+          },
+          "body": {
+            "msgid": "M2",
+            "chattype": "single",
+            "from": {
+              "userid": "u2"
+            },
+            "msgtype": "mixed",
+            "mixed": {
+              "msg_item": [
+                {
+                  "msgtype": "text",
+                  "text": {
+                    "content": "a"
+                  }
+                },
+                {
+                  "msgtype": "image"
+                },
+                {
+                  "msgtype": "text",
+                  "text": {
+                    "content": "b"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "want": {
+        "kind": "msg",
+        "chat_type": "single",
+        "chat_id": "u2",
+        "sender": "u2",
+        "text": "a\nb",
+        "msg_id": "M2",
+        "reply_ctx": "R2",
+        "mentions_bot": true
+      }
+    },
+    {
+      "name": "单聊文本（去首尾空白）",
+      "fn": "parse",
+      "args": [
+        {
+          "cmd": "aibot_msg_callback",
+          "headers": {
+            "req_id": "R3"
+          },
+          "body": {
+            "msgid": "M3",
+            "chattype": "single",
+            "from": {
+              "userid": "u3"
+            },
+            "msgtype": "text",
+            "text": {
+              "content": "  绑定 123456 "
+            }
+          }
+        }
+      ],
+      "want": {
+        "kind": "msg",
+        "chat_type": "single",
+        "chat_id": "u3",
+        "sender": "u3",
+        "text": "绑定 123456",
+        "msg_id": "M3",
+        "reply_ctx": "R3",
+        "mentions_bot": true
+      }
+    },
+    {
+      "name": "卡片按钮：取消",
+      "fn": "parse",
+      "args": [
+        {
+          "cmd": "aibot_event_callback",
+          "headers": {
+            "req_id": "E"
+          },
+          "body": {
+            "msgid": "EV1",
+            "chattype": "single",
+            "from": {
+              "userid": "u2"
+            },
+            "msgtype": "event",
+            "event": {
+              "eventtype": "template_card_event",
+              "template_card_event": {
+                "card_type": "button_interaction",
+                "event_key": "cancel:TOK",
+                "task_id": "TOK"
+              }
+            }
+          }
+        }
+      ],
+      "want": {
+        "kind": "card",
+        "chat_type": "single",
+        "chat_id": "u2",
+        "sender": "u2",
+        "token": "TOK",
+        "action": "cancel",
+        "event_id": "EV1",
+        "reply_ctx": "E"
+      }
+    },
+    {
+      "name": "卡片按钮：未知 key",
+      "fn": "parse",
+      "args": [
+        {
+          "cmd": "aibot_event_callback",
+          "headers": {
+            "req_id": "E"
+          },
+          "body": {
+            "event": {
+              "eventtype": "template_card_event",
+              "template_card_event": {
+                "event_key": "other"
+              }
+            }
+          }
+        }
+      ],
+      "want": {
+        "kind": "other"
+      }
+    },
+    {
+      "name": "被新连接挤掉",
+      "fn": "parse",
+      "args": [
+        {
+          "cmd": "aibot_event_callback",
+          "headers": {
+            "req_id": "E"
+          },
+          "body": {
+            "event": {
+              "eventtype": "disconnected_event"
+            }
+          }
+        }
+      ],
+      "want": {
+        "kind": "disconnect"
+      }
+    },
+    {
+      "name": "命令响应（错误）",
+      "fn": "parse",
+      "args": [
+        {
+          "headers": {
+            "req_id": "x"
+          },
+          "errcode": 40001,
+          "errmsg": "invalid"
+        }
+      ],
+      "want": {
+        "kind": "ack",
+        "req_id": "x",
+        "errcode": 40001
+      }
+    }
+  ]
+}

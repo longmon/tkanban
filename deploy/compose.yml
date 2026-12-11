@@ -1,0 +1,49 @@
+name: agentic-kanban
+services:
+  pg:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD}
+      POSTGRES_DB: relay
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U postgres -d relay']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  mcp-server:
+    image: ${KANBAN_IMAGE:?Set KANBAN_IMAGE to a GHCR image digest}
+    depends_on:
+      pg:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://postgres:${PG_PASSWORD:?Set PG_PASSWORD}@pg:5432/relay
+      PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL}
+      PAGES_ORIGIN: ${PAGES_ORIGIN:?Set PAGES_ORIGIN to a separate origin}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY}
+      COOKIE_SECURE: ${COOKIE_SECURE:-1}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-1}
+      SUPERADMIN_EMAILS: ${SUPERADMIN_EMAILS:-}
+      SMTP_URL: ${SMTP_URL:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      WECOM_API_BASE: ${WECOM_API_BASE:-https://qyapi.weixin.qq.com}
+      FEISHU_API_BASE: ${FEISHU_API_BASE:-https://open.feishu.cn,https://open.larksuite.com}
+      UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-50}
+      RUST_LOG: ${RUST_LOG:-info}
+    ports:
+      - '${BIND_HOST:-127.0.0.1}:${APP_PORT:-8080}:8080'
+      - '${BIND_HOST:-127.0.0.1}:${PAGES_PORT:-8081}:8080'
+    volumes:
+      - uploads:/data/uploads
+    healthcheck:
+      test: [CMD-SHELL, 'wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1']
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+volumes:
+  pgdata:
+  uploads:

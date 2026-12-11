@@ -1,0 +1,46 @@
+# Local secrets and runtime data
+.env
+.env.*
+!.env.example
+.deploy-secrets
+data/
+data.log
+uploads/
+cf-trusted.caddy
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+# Generated outputs
+**/node_modules/
+**/target/
+web/dist/
+dist/
+.playwright-mcp/
+**/__pycache__/
+*.log
+*.bak
+*.orig
+*.swp
+*~
+web/vite.lan.config.local.ts
+# Workspace integrations & OS/editor junk
+.DS_Store
+Thumbs.db
+.agents/
+.aws/
+.codex/
+.impeccable/
+.local/
+.superpowers/
+.tkanban/
+.vscode/
+.idea/
+.wrangler/
+backups/
+deploy-image.override.yml

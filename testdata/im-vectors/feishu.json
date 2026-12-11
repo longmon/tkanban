@@ -1,0 +1,383 @@
+{
+  "_doc": "飞书长连接帧（手写 protobuf）与事件 / 卡片的共享测试向量：mcp/src/im/vectors.rs 与 server/tests/im_vectors.rs 都跑这一份。",
+  "cases": [
+    {
+      "name": "数据帧编码",
+      "fn": "frame_encode",
+      "args": [
+        {
+          "seq_id": 7,
+          "log_id": 18446744073709551615,
+          "service": -3,
+          "method": 1,
+          "headers": [
+            [
+              "type",
+              "event"
+            ],
+            [
+              "message_id",
+              "中文"
+            ]
+          ],
+          "payload_encoding": "",
+          "payload_type": "json",
+          "payload": "{\"a\":1}",
+          "log_id_new": "x"
+        }
+      ],
+      "want": "080710ffffffffffffffffff0118fdffffffffffffffff0120012a0d0a047479706512056576656e742a140a0a6d6573736167655f69641206e4b8ade696873a046a736f6e42077b2261223a317d4a0178"
+    },
+    {
+      "name": "最小帧编码",
+      "fn": "frame_encode",
+      "args": [
+        {
+          "seq_id": 1,
+          "log_id": 0,
+          "service": 2,
+          "method": 0,
+          "headers": [],
+          "payload_encoding": "",
+          "payload_type": "",
+          "payload": "",
+          "log_id_new": ""
+        }
+      ],
+      "want": "0801100018022000"
+    },
+    {
+      "name": "ping 帧解码",
+      "fn": "frame_decode",
+      "args": [
+        "08001000180c20002a0c0a0474797065120470696e67"
+      ],
+      "want": {
+        "seq_id": 0,
+        "service": 12,
+        "method": 0,
+        "headers": [
+          [
+            "type",
+            "ping"
+          ]
+        ],
+        "payload": ""
+      }
+    },
+    {
+      "name": "群聊 @机器人与他人",
+      "fn": "parse_event",
+      "args": [
+        "ou_bot",
+        {
+          "schema": "2.0",
+          "header": {
+            "event_id": "ev1",
+            "event_type": "im.message.receive_v1"
+          },
+          "event": {
+            "sender": {
+              "sender_id": {
+                "open_id": "ou_user"
+              }
+            },
+            "message": {
+              "message_id": "om_1",
+              "chat_id": "oc_g",
+              "chat_type": "group",
+              "message_type": "text",
+              "content": "{\"text\": \"@_user_1 问下 @_user_2 的任务\"}",
+              "mentions": [
+                {
+                  "key": "@_user_1",
+                  "id": {
+                    "open_id": "ou_bot"
+                  },
+                  "name": "看板"
+                },
+                {
+                  "key": "@_user_2",
+                  "id": {
+                    "open_id": "ou_x"
+                  },
+                  "name": "张三"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "want": {
+        "kind": "msg",
+        "chat_type": "group",
+        "chat_id": "oc_g",
+        "sender": "ou_user",
+        "text": "问下 @张三 的任务",
+        "msg_id": "om_1",
+        "reply_ctx": "om_1",
+        "mentions_bot": true
+      }
+    },
+    {
+      "name": "群聊没 @机器人",
+      "fn": "parse_event",
+      "args": [
+        "ou_bot",
+        {
+          "schema": "2.0",
+          "header": {
+            "event_id": "ev1",
+            "event_type": "im.message.receive_v1"
+          },
+          "event": {
+            "sender": {
+              "sender_id": {
+                "open_id": "ou_user"
+              }
+            },
+            "message": {
+              "message_id": "om_1",
+              "chat_id": "oc_g",
+              "chat_type": "group",
+              "message_type": "text",
+              "content": "{\"text\": \"@_user_2 hi\"}",
+              "mentions": [
+                {
+                  "key": "@_user_2",
+                  "id": {
+                    "open_id": "ou_x"
+                  },
+                  "name": "张三"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "want": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "私聊",
+      "fn": "parse_event",
+      "args": [
+        "ou_bot",
+        {
+          "schema": "2.0",
+          "header": {
+            "event_id": "ev1",
+            "event_type": "im.message.receive_v1"
+          },
+          "event": {
+            "sender": {
+              "sender_id": {
+                "open_id": "ou_user"
+              }
+            },
+            "message": {
+              "message_id": "om_1",
+              "chat_id": "oc_g",
+              "chat_type": "p2p",
+              "message_type": "text",
+              "content": "{\"text\": \" 你好 \"}",
+              "mentions": null
+            }
+          }
+        }
+      ],
+      "want": {
+        "kind": "msg",
+        "chat_type": "single",
+        "chat_id": "ou_user",
+        "sender": "ou_user",
+        "text": "你好",
+        "msg_id": "om_1",
+        "reply_ctx": "om_1",
+        "mentions_bot": false
+      }
+    },
+    {
+      "name": "卡片回调",
+      "fn": "parse_event",
+      "args": [
+        "ou_bot",
+        {
+          "schema": "2.0",
+          "header": {
+            "event_id": "ev9",
+            "event_type": "card.action.trigger"
+          },
+          "event": {
+            "operator": {
+              "open_id": "ou_user"
+            },
+            "action": {
+              "value": {
+                "token": "tk",
+                "action": "confirm",
+                "chat_type": "group",
+                "chat_id": "oc_g"
+              },
+              "tag": "button"
+            },
+            "context": {
+              "open_message_id": "om_card",
+              "open_chat_id": "oc_g"
+            }
+          }
+        }
+      ],
+      "want": {
+        "kind": "card",
+        "chat_type": "group",
+        "chat_id": "oc_g",
+        "sender": "ou_user",
+        "token": "tk",
+        "action": "confirm",
+        "event_id": "ev9",
+        "reply_ctx": "om_card"
+      }
+    },
+    {
+      "name": "确认卡片（带按钮）",
+      "fn": "confirm_card",
+      "args": [
+        "oc_g",
+        "group",
+        {
+          "token": "tk",
+          "title": "删除事项",
+          "lines": [
+            [
+              "事项",
+              "STORY-1 *x*"
+            ]
+          ]
+        },
+        null
+      ],
+      "want": {
+        "schema": "2.0",
+        "config": {
+          "update_multi": true
+        },
+        "header": {
+          "title": {
+            "tag": "plain_text",
+            "content": "删除事项"
+          },
+          "template": "orange"
+        },
+        "body": {
+          "elements": [
+            {
+              "tag": "markdown",
+              "content": "**事项**：STORY-1 \\*x\\*"
+            },
+            {
+              "tag": "column_set",
+              "columns": [
+                {
+                  "tag": "column",
+                  "width": "auto",
+                  "elements": [
+                    {
+                      "tag": "button",
+                      "text": {
+                        "tag": "plain_text",
+                        "content": "确认"
+                      },
+                      "type": "primary",
+                      "behaviors": [
+                        {
+                          "type": "callback",
+                          "value": {
+                            "token": "tk",
+                            "action": "confirm",
+                            "chat_type": "group",
+                            "chat_id": "oc_g"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "column",
+                  "width": "auto",
+                  "elements": [
+                    {
+                      "tag": "button",
+                      "text": {
+                        "tag": "plain_text",
+                        "content": "取消"
+                      },
+                      "type": "default",
+                      "behaviors": [
+                        {
+                          "type": "callback",
+                          "value": {
+                            "token": "tk",
+                            "action": "cancel",
+                            "chat_type": "group",
+                            "chat_id": "oc_g"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "确认卡片（终态）",
+      "fn": "confirm_card",
+      "args": [
+        null,
+        "",
+        {
+          "token": "tk",
+          "title": "删除事项",
+          "lines": [
+            [
+              "事项",
+              "STORY-1 *x*"
+            ]
+          ]
+        },
+        "cancelled"
+      ],
+      "want": {
+        "schema": "2.0",
+        "config": {
+          "update_multi": true
+        },
+        "header": {
+          "title": {
+            "tag": "plain_text",
+            "content": "删除事项"
+          },
+          "template": "grey"
+        },
+        "body": {
+          "elements": [
+            {
+              "tag": "markdown",
+              "content": "**事项**：STORY-1 \\*x\\*"
+            },
+            {
+              "tag": "markdown",
+              "content": "**已取消**"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,205 @@
+/*
+ * 主题 token（shadcn CSS 变量方案）。整套配色只在这里定义：换配色方向时只替换本文件的变量值。
+ * 当前为「晨光漫射画廊 · Sunlit Studio Canvas」：通顶暖灰紫调哑光画布 #f3f4f9 + 脱框悬浮磨砂侧岛 + 漫反射空气影器物卡 + 长春花靛蓝 #4a5cf0 主色 + 翡翠薄荷实时/完成色 + 朱砂缺陷色；
+ * 暗色模式为「深邃暗房极光 · Ethereal Obsidian Studio」（#0b0d17 画布 / #131729 暗房曜石卡 / #8b9bff 主色）。
+ * 圆角：Double-Bezel 外壳 26 / 内核 20、悬浮岛 24、独立艺术卡 22、按钮与小块 10、胶囊 999。
+ * 规范与对比度核对见 DESIGN.md，改色值后要按对比度表重新核对。
+ */
+:root {
+  /* 圆角：rounded-lg = 10px（按钮、输入框、小块），rounded-md = 8px，rounded-sm = 6px；卡片 rounded-[20px]、艺术卡 rounded-[22px]、悬浮岛 rounded-[24px]、Double-Bezel 外壳 rounded-[26px] */
+  --radius: 10px;
+  /* 长文详情主栏最宽（事项 / Bug 详情、知识库详情、页面查看）：目录 180 + 间距 24 + 正文 80ch≈672（Onest 14px）+ 面板内边距 36 + 边框 2 ≈ 914，
+     再留约 160px 给不受 80ch 限制的表格、代码块与 openui 报告组件。右栏紧跟主栏，整组靠左，更宽时右侧留白 */
+  --read-max: 1080px;
+  /* 拉丁与数字：自托管 Onest（main.tsx 引入 @fontsource-variable/onest，自带等宽数字）；中文走系统栈（不加载中文网络字体） */
+  --font-cjk: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
+  --font-body: "Onest Variable", "Onest", ui-sans-serif, system-ui, -apple-system, "Segoe UI", var(--font-cjk);
+  --font-heading: var(--font-body);
+
+  /* 动效：时长 150–500ms，缓动统一；prefers-reduced-motion 时由 index.css 关闭 */
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-slow: 250ms;
+  --dur-fluid: 380ms;
+  --dur-flip: 500ms;
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* 票卡填充上涨等「到位」动作 */
+  --ease-rise: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 物理流体缓动：悬浮微浮现与器物卡片状态切换 */
+  --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 勾选图标弹入等“小回弹”，只用于 ≤ 24px 的小元素 */
+  --ease-pop: cubic-bezier(0.3, 1.5, 0.5, 1);
+  /* 轻弹簧（过冲约 5%），只用于按钮松开回弹 */
+  --ease-spring: linear(0, 0.22 6%, 0.56 14%, 0.86 24%, 1.03 34%, 1.055 42%, 1.04 52%, 1.012 64%, 0.996 78%, 1);
+
+  --background: #f3f4f9;
+  --sidebar: rgb(255 255 255 / 0.74);
+  --sidebar-foot: transparent;
+  --foreground: #14172b;
+  --card: #ffffff;
+  --card-grad: linear-gradient(180deg, #ffffff 0%, #fcfdff 100%);
+  --card-foreground: #14172b;
+  --popover: #ffffff;
+  --popover-foreground: #14172b;
+  --primary: #4a5cf0;
+  --primary-grad: linear-gradient(180deg, #5263f2 0%, #4556e8 100%);
+  --primary-foreground: #ffffff;
+  /* 主色浅底：灵动水彩感浅底（我投的票卡、选中导航、当前版本） */
+  --primary-soft: rgb(74 92 240 / 0.09);
+  --secondary: rgb(20 23 43 / 0.04);
+  --secondary-foreground: #14172b;
+  /* 分段控件底、进度条轨道 */
+  --muted: rgb(20 23 43 / 0.045);
+  --muted-foreground: #4c526b;
+  /* 三级文字（时间、计数、说明）：在白卡、画布、侧岛、primary-soft(card) 上均 ≥ 5.0:1 */
+  --faint: #5b617a;
+  --accent: rgb(20 23 43 / 0.045);
+  --accent-foreground: #14172b;
+  --destructive: #c93424;
+  --destructive-grad: linear-gradient(180deg, #d13826 0%, #c22c1b 100%);
+  --border: rgb(20 23 43 / 0.065);
+  --input: rgb(20 23 43 / 0.11);
+  /* 表单控件（输入框、文本域、下拉、复选、单选）静止描边：白底上 3.71:1（WCAG 1.4.11）；--input 作装饰与轨道线 */
+  --input-border: #7d849e;
+  --ring: #4a5cf0;
+  --highlight: rgb(74 92 240 / 0.09);
+  --highlight-foreground: #14172b;
+  /* 独立语义色分工：主操作=长春花靛蓝，已完成/实时=翡翠薄荷，告警/缺陷=朱砂珊瑚 */
+  --coral: #c93424;
+  --coral-soft: #fcece9;
+  --coral-ink: #a8281a;
+  --mint: #0c7754;
+  --mint-soft: #e9f6f0;
+  --mint-ink: #085c40;
+  --live: #0c7754;
+  --live-ring: #e9f6f0;
+
+  /* 8+1 文档细分小类低饱和印刷色标：强调色（图标、条、描边）、-f/-l 浅底、-ink 作文字用（-f 与白卡上均 ≥ 4.5:1） */
+  --t-report: #3344b8; --t-report-f: #eceef9; --t-report-l: #eceef9; --t-report-ink: #273594;
+  --t-arch: #0f8486;   --t-arch-f: #e8f6f6;   --t-arch-l: #e8f6f6;   --t-arch-ink: #0b6769;
+  --t-flow: #0f8486;   --t-flow-f: #e8f6f6;   --t-flow-l: #e8f6f6;   --t-flow-ink: #0b6769;
+  --t-book: #b2650c;   --t-book-f: #fdf3e7;   --t-book-l: #fdf3e7;   --t-book-ink: #8c4e08;
+  --t-api: #6941c6;    --t-api-f: #f2eefc;    --t-api-l: #f2eefc;    --t-api-ink: #5633a6;
+  --t-vote: #d45622;   --t-vote-f: #fdefe9;   --t-vote-l: #fdefe9;   --t-vote-ink: #ab4217;
+  --t-form: #487511;   --t-form-f: #eef6e5;   --t-form-l: #eef6e5;   --t-form-ink: #385c0c;
+  --t-task: #0284c7;   --t-task-f: #e6f4fe;   --t-task-l: #e6f4fe;   --t-task-ink: #036599;
+  --t-aikb: #936412;   --t-aikb-f: #faf3e2;   --t-aikb-l: #faf3e2;   --t-aikb-ink: #754e0b;
+
+  /* 图表 5 色：首色为长春花靛蓝主色 */
+  /* 工作台仪表盘：活动图三系列兼顾色觉障碍可区分性与白卡 ≥ 3:1 对比 */
+  --dash-1: #4a5cf0; --dash-2: #0f8486; --dash-3: #6941c6;
+  --dash-track: #ebedf5; --dash-grid: rgb(20 23 43 / 0.065); --dash-wash: rgb(74 92 240 / 0.10);
+  --dash-bad-a: #c93424; --dash-bad-b: #e88a35; --dash-bad-track: #fcece9;
+  --dash-good-a: #0c7754; --dash-good-b: #3bb984; --dash-good-track: #e9f6f0;
+  --dash-up: #086647; --dash-down: #c93424;
+  /* 数据统计页：状态堆叠条第 1 段、严重程度朱砂四级（深 → 浅）、活跃热力长春花靛蓝五级 */
+  --dash-st0: #c93424;
+  --dash-sev0: #a8281a; --dash-sev1: #d44835; --dash-sev2: #e67c6a; --dash-sev3: #f1aba0;
+  --dash-h0: #ebedf5; --dash-h1: #c2cbff; --dash-h2: #94a2fc; --dash-h3: #6c79f4; --dash-h4: #4a5cf0;
+  --chart-1: #4a5cf0;
+  --chart-2: #d45622;
+  --chart-3: #6941c6;
+  --chart-4: #0f8486;
+  --chart-5: #c93424;
+  /* 语义状态色（Callout / Tag / 涨跌），作文字用时在卡片与 12–15% 浅底上均 ≥ 4.5:1 */
+  --success: #086647;
+  --warning: #9a4714;
+  --info: #4a5cf0;
+
+  /* 高定漫反射空气影（Ultra-Diffused Ambient Shadows，极净、通透、无硬框） */
+  --shadow-card: 0 1px 2px rgb(20 23 43 / 0.02), 0 10px 30px -10px rgb(20 23 43 / 0.055), 0 0 0 1px rgb(20 23 43 / 0.045);
+  --shadow-card-hover: 0 4px 12px rgb(20 23 43 / 0.04), 0 20px 44px -12px rgb(74 92 240 / 0.11), 0 0 0 1px rgb(74 92 240 / 0.18);
+  --shadow-island: 0 18px 48px -14px rgb(20 23 43 / 0.085), 0 2px 8px -2px rgb(20 23 43 / 0.035), inset 0 1px 0 rgb(255 255 255 / 0.9), 0 0 0 1px rgb(20 23 43 / 0.055);
+  --shadow-primary: 0 8px 20px -4px rgb(74 92 240 / 0.34), 0 2px 5px -1px rgb(74 92 240 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.28);
+  --shadow-primary-press: 0 2px 6px -1px rgb(74 92 240 / 0.22), inset 0 1.5px 2px rgb(18 26 98 / 0.22);
+  --shadow-destructive: 0 8px 18px -4px rgb(201 52 36 / 0.30), 0 2px 5px -1px rgb(201 52 36 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.26);
+  --shadow-destructive-press: 0 2px 6px -1px rgb(201 52 36 / 0.20), inset 0 1.5px 2px rgb(92 16 8 / 0.24);
+  --shadow-clay-sm: 0 1px 2px rgb(20 23 43 / 0.025), 0 4px 12px -4px rgb(20 23 43 / 0.045), 0 0 0 1px rgb(20 23 43 / 0.055);
+  --shadow-clay-pill: 0 2px 8px -1px rgb(20 23 43 / 0.07), 0 0 0 1px rgb(20 23 43 / 0.05);
+  --shadow-clay-tile: inset 0 1px 0 rgb(255 255 255 / 0.65), 0 2px 6px -1px rgb(20 23 43 / 0.045);
+  --shadow-clay-well: none;
+  --shadow-clay-press: 0 1px 2px rgb(20 23 43 / 0.03), inset 0 1px 2px rgb(20 23 43 / 0.05);
+  --shadow-pop: 0 24px 56px -16px rgb(20 23 43 / 0.14), 0 4px 14px -2px rgb(20 23 43 / 0.055), 0 0 0 1px rgb(20 23 43 / 0.065);
+}
+
+.dark {
+  --background: #0b0d17;
+  --sidebar: rgb(22 26 46 / 0.72);
+  --sidebar-foot: transparent;
+  --foreground: #e8eaf6;
+  --card: #131729;
+  --card-grad: linear-gradient(180deg, #161b30 0%, #131729 100%);
+  --card-foreground: #e8eaf6;
+  --popover: #171c31;
+  --popover-foreground: #e8eaf6;
+  --primary: #8b9bff;
+  --primary-grad: linear-gradient(180deg, #98a7ff 0%, #8293fc 100%);
+  --primary-foreground: #0b0d17;
+  --primary-soft: rgb(139 155 255 / 0.13);
+  --secondary: rgb(255 255 255 / 0.055);
+  --secondary-foreground: #e8eaf6;
+  --muted: rgb(255 255 255 / 0.05);
+  --muted-foreground: #a6acc7;
+  --faint: #8f96b6;
+  --accent: rgb(255 255 255 / 0.065);
+  --accent-foreground: #e8eaf6;
+  --destructive: #ff8577;
+  --destructive-grad: linear-gradient(180deg, #ff968a 0%, #f06d5e 100%);
+  --border: rgb(255 255 255 / 0.065);
+  --input: rgb(255 255 255 / 0.13);
+  --input-border: #687092;
+  --ring: #8b9bff;
+  --highlight: rgb(139 155 255 / 0.13);
+  --highlight-foreground: #e8eaf6;
+  --coral: #ff8577;
+  --coral-soft: #381e1c;
+  --coral-ink: #ffa196;
+  --mint: #36c995;
+  --mint-soft: #143328;
+  --mint-ink: #6ee2b8;
+  --live: #36c995;
+  --live-ring: rgb(54 201 149 / 0.2);
+
+  /* 暗色：8+1 文档细分小类高对比度深邃暗房色板（-ink 在 -f 浅底与暗卡上均 ≥ 4.5:1） */
+  --t-report: #6879eb; --t-report-f: #1e2246; --t-report-l: #1e2246; --t-report-ink: #a8b4ff;
+  --t-arch: #3cc6c8;   --t-arch-f: #142f30;   --t-arch-l: #142f30;   --t-arch-ink: #6ee2e3;
+  --t-flow: #3cc6c8;   --t-flow-f: #142f30;   --t-flow-l: #142f30;   --t-flow-ink: #6ee2e3;
+  --t-book: #e89a42;   --t-book-f: #312415;   --t-book-l: #312415;   --t-book-ink: #f5b971;
+  --t-api: #a882ff;    --t-api-f: #281f42;    --t-api-l: #281f42;    --t-api-ink: #c6adff;
+  --t-vote: #f2865c;   --t-vote-f: #362018;   --t-vote-l: #362018;   --t-vote-ink: #ffaa88;
+  --t-form: #87c43c;   --t-form-f: #1f2e15;   --t-form-l: #1f2e15;   --t-form-ink: #a8dd64;
+  --t-task: #38bdf8;   --t-task-f: #122a3d;   --t-task-l: #122a3d;   --t-task-ink: #7dd3fc;
+  --t-aikb: #dda33d;   --t-aikb-f: #2e2514;   --t-aikb-l: #2e2514;   --t-aikb-ink: #f0bf65;
+
+  --dash-1: #8b9bff; --dash-2: #3cc6c8; --dash-3: #a882ff;
+  --dash-track: #1b2038; --dash-grid: rgb(255 255 255 / 0.065); --dash-wash: rgb(139 155 255 / 0.12);
+  --dash-bad-a: #ff8577; --dash-bad-b: #e8963e; --dash-bad-track: #381e1c;
+  --dash-good-a: #24a87b; --dash-good-b: #5ce0af; --dash-good-track: #15352a;
+  --dash-up: #6ee2b8; --dash-down: #ff9c90;
+  --dash-st0: #e65f50;
+  --dash-sev0: #ffa196; --dash-sev1: #f07668; --dash-sev2: #c9584a; --dash-sev3: #994338;
+  --dash-h0: #1b2038; --dash-h1: #283166; --dash-h2: #3b499c; --dash-h3: #5d6fd4; --dash-h4: #8b9bff;
+  --chart-1: #8b9bff;
+  --chart-2: #f28c5c;
+  --chart-3: #a882ff;
+  --chart-4: #4cc4c6;
+  --chart-5: #ff8577;
+  --success: #6ee2b8;
+  --warning: #f2b468;
+  --info: #93a3ff;
+
+  /* 暗色深邃暗房极光 · 漫反射空气影与微妙顶光微芒 */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.26), 0 14px 34px -12px rgb(0 0 0 / 0.50), inset 0 1px 0 rgb(255 255 255 / 0.05), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --shadow-card-hover: 0 6px 16px -2px rgb(0 0 0 / 0.44), 0 22px 46px -14px rgb(139 155 255 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.08), 0 0 0 1px rgb(139 155 255 / 0.24);
+  --shadow-island: 0 20px 52px -14px rgb(0 0 0 / 0.62), 0 4px 12px -2px rgb(0 0 0 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.08), 0 0 0 1px rgb(255 255 255 / 0.075);
+  --shadow-primary: 0 8px 22px -4px rgb(139 155 255 / 0.28), 0 2px 6px -1px rgb(0 0 0 / 0.36), inset 0 1px 0 rgb(255 255 255 / 0.32);
+  --shadow-primary-press: 0 2px 6px -1px rgb(0 0 0 / 0.32), inset 0 1.5px 2px rgb(11 13 23 / 0.30);
+  --shadow-destructive: 0 8px 20px -4px rgb(255 133 119 / 0.24), 0 2px 6px -1px rgb(0 0 0 / 0.34), inset 0 1px 0 rgb(255 255 255 / 0.26);
+  --shadow-destructive-press: 0 2px 6px -1px rgb(0 0 0 / 0.32), inset 0 1.5px 2px rgb(90 14 8 / 0.28);
+  --shadow-clay-sm: 0 1px 3px rgb(0 0 0 / 0.24), 0 4px 12px -4px rgb(0 0 0 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.05), 0 0 0 1px rgb(255 255 255 / 0.065);
+  --shadow-clay-pill: 0 3px 10px -2px rgb(0 0 0 / 0.38), inset 0 1px 0 rgb(255 255 255 / 0.09), 0 0 0 1px rgb(255 255 255 / 0.085);
+  --shadow-clay-tile: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 2px 6px -1px rgb(0 0 0 / 0.30);
+  --shadow-clay-well: none;
+  --shadow-clay-press: 0 1px 2px rgb(0 0 0 / 0.26), inset 0 1px 2px rgb(0 0 0 / 0.32);
+  --shadow-pop: 0 24px 60px -14px rgb(0 0 0 / 0.68), 0 4px 14px -2px rgb(0 0 0 / 0.40), 0 0 0 1px rgb(255 255 255 / 0.085);
+}

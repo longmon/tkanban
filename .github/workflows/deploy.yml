@@ -1,0 +1,74 @@
+name: Deploy
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: 'GHCR image digest from Docker image workflow summary (ghcr.io/owner/repo@sha256:...)'
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      image:
+        description: 'Immutable image produced by the calling release workflow'
+        required: true
+        type: string
+    secrets:
+      DEPLOY_HOST:
+        required: false
+      DEPLOY_USER:
+        required: false
+      DEPLOY_SSH_KEY:
+        required: false
+      DEPLOY_KNOWN_HOSTS:
+        required: false
+permissions:
+  contents: read
+  packages: read
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    # Automatic releases use the tested tag; manual rollback uses the default branch.
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+    environment: production
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy image over SSH
+        shell: bash
+        env:
+          INPUT_IMAGE: ${{ inputs.image }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST || secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER || secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/tkanban' }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+          DEPLOY_COMPOSE_FILE: ${{ vars.DEPLOY_COMPOSE_FILE || 'compose.yml' }}
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_HOST:?Set DEPLOY_HOST as a GitHub Actions variable or secret}"
+          : "${DEPLOY_USER:?Set DEPLOY_USER as a GitHub Actions variable or secret}"
+          expected="ghcr.io/${GITHUB_REPOSITORY,,}@sha256:"
+          [[ "$INPUT_IMAGE" == "$expected"* && "${INPUT_IMAGE#"$expected"}" =~ ^[a-f0-9]{64}$ ]] || exit 1
+          [[ "$DEPLOY_PATH" =~ ^/[a-zA-Z0-9_./-]+$ && "$DEPLOY_PATH" != *..* ]] || exit 1
+          [[ "$DEPLOY_COMPOSE_FILE" =~ ^[a-zA-Z0-9_-]+\.ya?ml$ ]] || exit 1
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9.-]+$ && "$DEPLOY_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ && "$DEPLOY_PORT" =~ ^[0-9]+$ ]] || exit 1
+          [[ -n "$DEPLOY_SSH_KEY" && -n "$DEPLOY_KNOWN_HOSTS" ]] || exit 1
+          [[ -n "$GHCR_TOKEN" && -n "$GHCR_USERNAME" ]] || exit 1
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
+          trap 'rm -f ~/.ssh/deploy_key' EXIT
+          # Credentials travel only over SSH stdin. They never appear in command
+          # arguments, and the remote script deletes its temporary registry config.
+          { printf '%s\n' "$GHCR_TOKEN" "$GHCR_USERNAME"; cat scripts/deploy-image.sh; } | \
+            ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              "$DEPLOY_USER@$DEPLOY_HOST" \
+              "set -e; IFS= read -r GHCR_TOKEN; IFS= read -r GHCR_USERNAME; export GHCR_TOKEN GHCR_USERNAME; bash -s -- '$DEPLOY_PATH' '$INPUT_IMAGE' '$DEPLOY_COMPOSE_FILE'"

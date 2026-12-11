@@ -1,0 +1,43 @@
+[package]
+name = "team-kanban"
+version = "2.14.2"
+edition = "2024"
+description = "Team Kanban 本机 stdio MCP：发布 OpenUI/HTML 页面、生成临时链接、拉取提交"
+license = "AGPL-3.0-only"
+
+[[bin]]
+name = "tkanban"
+path = "src/main.rs"
+
+[dependencies]
+rmcp = { version = "3.6", default-features = false, features = ["server", "macros", "transport-io"] }
+rquickjs = "0.14"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "query"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
+tokio = { version = "1", features = ["macros", "rt", "io-std", "io-util", "net", "time", "sync", "process", "signal"] }
+schemars = "1"
+toml = { version = "1", default-features = false, features = ["std", "parse", "display", "serde"] }
+sha2 = "0.11.1"
+flate2 = "1.1.11"
+tar = { version = "0.4", default-features = false }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+
+# 个人 IM 机器人（tkanban im，仅 Linux / macOS）：企业微信 / 飞书长连接、终端二维码、unix socket 对端 uid、信号
+[target.'cfg(unix)'.dependencies]
+tokio-tungstenite = { version = "0.29", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+qrcode = { version = "0.14", default-features = false }
+libc = "0.2"
+
+[dev-dependencies]
+axum = "0.8"
+rmcp = { version = "3.6", default-features = false, features = ["client", "transport-child-process"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "sync"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

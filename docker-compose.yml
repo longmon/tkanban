@@ -1,0 +1,81 @@
+# 用法：先在 .env 中设置 PG_PASSWORD、SECRET_KEY 和所需域名，再运行 docker compose up -d --build。
+# 外网由 caddy 服务（host 网络，配置见 Caddyfile）反代到 127.0.0.1:8080；需要 PUBLIC_HOST、PAGES_HOST 和 cf-trusted.caddy（scripts/cf-firewall.sh 生成）
+# 本文件包含 pg、mcp-server 和 caddy，在服务器上构建的步骤见 docs/deployment.md。
+# 使用预构建镜像或外部 PostgreSQL 的部署方式见 docs/deployment.md，环境变量见 docs/configuration.md。
+services:
+  pg:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD}
+      POSTGRES_DB: relay
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d relay"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  mcp-server:
+    container_name: team-kanban-mcp-server
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    depends_on:
+      pg:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://postgres:${PG_PASSWORD:?Set PG_PASSWORD}@pg:5432/relay
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      PAGES_ORIGIN: ${PAGES_ORIGIN:-}
+      SECRET_KEY: ${SECRET_KEY:?需要设置 SECRET_KEY（至少 32 字节随机串）}
+      # 本机 HTTP 使用默认值 0。仅当 HTTPS 反向代理覆盖 X-Forwarded-For 且应用无法被绕过代理直连时，两项都设为 1。
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-1}
+      SUPERADMIN_EMAILS: ${SUPERADMIN_EMAILS:-}
+      SMTP_URL: ${SMTP_URL:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      WECOM_API_BASE: ${WECOM_API_BASE:-https://qyapi.weixin.qq.com}
+      FEISHU_API_BASE: ${FEISHU_API_BASE:-https://open.feishu.cn,https://open.larksuite.com}
+      UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-50}
+      RUST_LOG: ${RUST_LOG:-info}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - uploads:/data/uploads # 需求附件（UPLOAD_DIR 默认 /data/uploads）
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    network_mode: host # 直接监听宿主 80/443，由 firewalld 控制来源（docker 端口发布会绕过 firewalld）
+    depends_on:
+      mcp-server:
+        condition: service_healthy
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?需要设置 PUBLIC_HOST}
+      PAGES_HOST: ${PAGES_HOST:?需要设置 PAGES_HOST}
+      PRIMARY_HOST: ${PRIMARY_HOST:-${PUBLIC_HOST}}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - ./cf-trusted.caddy:/etc/caddy/cf-trusted.caddy:ro,z
+      - caddy_data:/data
+      - caddy_config:/config
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:2019/config/ || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:

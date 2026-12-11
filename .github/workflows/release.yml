@@ -1,0 +1,76 @@
+# tkanban 多平台二进制：推送 v* 标签时构建并发布到 GitHub Releases。
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-musl,  os: ubuntu-24.04 }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
+          - { target: x86_64-apple-darwin,        os: macos-15-intel }
+          - { target: aarch64-apple-darwin,       os: macos-15 }
+          - { target: x86_64-pc-windows-msvc,     os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: rustup target add ${{ matrix.target }}
+      - if: contains(matrix.target, 'musl')
+        run: sudo apt-get update -q && sudo apt-get install -y -q musl-tools
+      - name: Check release version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          test "$GITHUB_REF_NAME" = "v$version"
+      - name: build
+        env:
+          AWS_LC_SYS_PREBUILT_NASM: 1
+        run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: package
+        run: |
+          name=tkanban-${GITHUB_REF_NAME//\//-}-${{ matrix.target }}
+          mkdir -p ../dist/$name
+          bin=target/${{ matrix.target }}/release/tkanban
+          [ -f $bin.exe ] && bin=$bin.exe
+          cp $bin ../LICENSE ../dist/$name/
+          cd ../dist
+          if [[ "${{ matrix.target }}" == *windows* ]]; then 7z a -bd $name.zip $name >/dev/null; else tar czf $name.tar.gz $name; fi
+          rm -rf $name
+      - name: smoke
+        run: target/${{ matrix.target }}/release/tkanban --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "tkanban $GITHUB_REF_NAME" --generate-notes "${flags[@]}"
