@@ -6,7 +6,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils";
 import { ApiError, get, shareGrant } from "../api";
 import { cellText, colLabel, flattenData, specLabels, tallies, unionColumns, valLabel } from "../data";
-import { Link } from "../router";
+import { pageHref, pageResultsHref } from "../nav";
+import { Link, useCanonicalPath } from "../router";
 import { AuthCard, Empty, ErrorBox, fmtTime, Loading, Notice, Page, PageHeader, TableCard, useLoad, useOwnOrg } from "../ui";
 import { Crumbs } from "./view";
 import { CountUp } from "../openui-lib/util";
@@ -18,12 +19,15 @@ const MAX_ROWS = 500; // ponytail: 只渲染最近 500 行，全量走 CSV；需
 export function ResultsPage({ id }: { id: string }) {
   const view = useLoad(() => get<PageView>(`/pages/${id}/view`), [id]);
   useOwnOrg(view.data?.page.org.id);
+  const orgSlug = view.data?.page.org.slug;
+  const projectSlug = view.data?.page.project.slug;
+  useCanonicalPath(orgSlug && projectSlug ? pageResultsHref(orgSlug, projectSlug, view.data!.page.id) : null);
   if (view.loading) return <Page><Loading /></Page>;
   if (view.error) return <AuthCard><ErrorBox error={view.error instanceof ApiError && view.error.code === "not_found" ? new Error("页面不存在或无权查看") : view.error} /></AuthCard>;
   const v = view.data!;
   return (
     <Page>
-      <PageHeader crumbs={<><Crumbs view={v} /><Link to={`/pages/${id}`}>{v.page.title}</Link></>} title="提交结果" />
+      <PageHeader crumbs={<><Crumbs view={v} /><Link to={pageHref(orgSlug, projectSlug, v.page.id)}>{v.page.title}</Link></>} title="提交结果" />
       {v.can_view_results
         ? <ResultsView src={{ kind: "page", id }} pageId={id} manager={v.can_manage} spec={v.content.kind === "openui" ? v.content.spec : undefined} />
         : <Notice tone="warning">结果仅对页面管理者可见。</Notice>}

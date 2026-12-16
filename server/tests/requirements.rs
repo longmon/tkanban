@@ -641,3 +641,58 @@ async fn token_usage_page_and_story() {
     assert_eq!(detail(&h, &w.pm, &id).await["usage"]["input_tokens"], 7);
     assert!(detail(&h, &w.pm, &id2).await["usage"].is_null());
 }
+
+#[tokio::test]
+async fn story_urls_group_url_and_cross_project_links() {
+    let h = H::new().await;
+    let w = world(&h).await;
+
+    let sid = create_req(&h, &w, "跨项目关联").await;
+    // 需求自身与列表中均含 org_slug / project_slug / url
+    let listed_item = listed(&h, &w.pm, &sid).await;
+    assert_eq!(listed_item["org_slug"], "acme");
+    assert_eq!(listed_item["project_slug"], "p");
+    assert_eq!(listed_item["url"], format!("{PUBLIC}/acme/p/{sid}"));
+
+    let d0 = detail(&h, &w.pm, &sid).await;
+    assert_eq!(d0["url"], format!("{PUBLIC}/acme/p/{sid}"));
+    assert_eq!(d0["project"]["slug"], "p");
+    assert!(d0["group"].is_null());
+
+    // 认领后返回 group.url = /{org}/groups/{gid}
+    let claimed = h.req(&w.dev, "POST", &format!("/api/stories/{sid}/claim"), None).await.ok(200);
+    let gid = s(&claimed["group"]["id"]);
+    assert_eq!(claimed["group"]["url"], format!("{PUBLIC}/acme/groups/{gid}"));
+
+    // 建第二个项目 p2 并在 p2 下发页面，再关联到 p1 的需求下
+    let p2 = create_project(&h, &w.owner, &w.org, "p2").await;
+    add_project_member(&h, &w.owner, &p2, &w.pm, "editor").await;
+    add_project_member(&h, &w.owner, &p2, &w.dev, "viewer").await;
+    let p2_doc = publish(&h, &w.pm, &p2, "project", &[]).await;
+    let secret_grp = create_group(&h, &w.owner, &w.org, "机密组").await;
+    let p2_secret = publish(&h, &w.owner, &p2, "groups", &[&secret_grp]).await;
+
+    h.req(&w.pm, "POST", &format!("/api/stories/{sid}/links"), Some(json!({ "page_id": p2_doc }))).await.ok(200);
+    h.req(&w.owner, "POST", &format!("/api/stories/{sid}/links"), Some(json!({ "page_id": p2_secret }))).await.ok(200);
+
+    // 可见关联页按其自身所在项目 p2 拼出 /{org}/p2/{id}；不可见关联页不泄露 title / url / slug
+    let d_dev = detail(&h, &w.dev, &sid).await;
+    assert_eq!(d_dev["links"].as_array().unwrap().len(), 2);
+    let vis_link = d_dev["links"].as_array().unwrap().iter().find(|l| l["page_id"] == p2_doc.as_str()).unwrap();
+    assert_eq!(vis_link["org_slug"], "acme");
+    assert_eq!(vis_link["project_slug"], "p2");
+    assert_eq!(vis_link["url"], format!("{PUBLIC}/acme/p2/{p2_doc}"));
+
+    let hid_link = d_dev["links"].as_array().unwrap().iter().find(|l| l["page_id"] == p2_secret.as_str()).unwrap();
+    assert_eq!(hid_link["visible"], false);
+    assert!(hid_link.get("title").is_none());
+    assert!(hid_link.get("url").is_none());
+    assert!(hid_link.get("org_slug").is_none());
+    assert!(hid_link.get("project_slug").is_none());
+
+    let d_owner = detail(&h, &w.owner, &sid).await;
+    let owner_sec = d_owner["links"].as_array().unwrap().iter().find(|l| l["page_id"] == p2_secret.as_str()).unwrap();
+    assert_eq!(owner_sec["visible"], true);
+    assert_eq!(owner_sec["project_slug"], "p2");
+    assert_eq!(owner_sec["url"], format!("{PUBLIC}/acme/p2/{p2_secret}"));
+}

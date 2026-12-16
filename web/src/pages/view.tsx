@@ -4,7 +4,7 @@ import { MdToc } from "@/components/md-toc";
 // + 右栏（实时结果、版本、还没参与的人、页面信息、分享链接 / 复制链接 / 管理）；< 1100 右栏下沉
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { ArrowRightLeft, AtSign, Clock, History, Link2, Lock, MailCheck, Settings2, Share2, ShieldAlert, Sparkles } from "lucide-react";
+import { ArrowRightLeft, AtSign, Clock, History, Link2, Lock, MailCheck, PanelRightClose, PanelRightOpen, Settings2, Share2, ShieldAlert, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -13,8 +13,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, errMsg, get, nicknameStore, post, qs, responseStore, shareGrant, type StoredResponse } from "../api";
 import { cn } from "@/lib/utils";
-import { Link, navigate, setQuery, useQuery } from "../router";
-import { moduleHref } from "../nav";
+import { Link, navigate, setQuery, useCanonicalPath, useQuery } from "../router";
+import { moduleHref, orgHref, pageHref, pageLinksHref, pageResultsHref, projectHref } from "../nav";
 import { useDocTitle } from "../title";
 import {
   AuthCard, copyText, ErrorBox, Field, fmtDue, fmtRel, fmtTime, Initial, isClosed, loadMyProjects, Loading, NativeSelect, Notice, PAGE_TYPE_LABEL, REDUCED, toast, toneOf, ToneIcon,
@@ -27,6 +27,7 @@ import { PageMetaEditor } from "./project";
 import { ResultsView, useResponseStream } from "./results";
 import { TaskAside, TaskBoard, TaskDialogs, useTaskTree } from "./tasks";
 import { Box } from "../components/side-box";
+import { FavoriteButton } from "../components/favorite-button";
 import { MentionDialog } from "../components/mention-dialog";
 import { invalidateNotifications } from "../lib/notifications";
 import { KbExtract } from "../components/kb-extract";
@@ -78,9 +79,9 @@ export function Crumbs({ view }: { view: PageView }) {
   const org = me?.orgs.find((o) => o.id === view.page.org.id);
   return (
     <>
-      {me && <Link to={moduleHref("/board", null, "", org)}>看板</Link>}
-      {org ? <Link to={`/o/${org.slug}`}>{view.page.org.name}</Link> : <span>{view.page.org.name}</span>}
-      {p ? <Link to={moduleHref("/board", p)}>{view.page.project.name}</Link> : <span>{view.page.project.name}</span>}
+      {me && <Link to={moduleHref("/board", p ?? null, "", org)}>看板</Link>}
+      {org ? <Link to={orgHref(org.slug)}>{view.page.org.name}</Link> : <span>{view.page.org.name}</span>}
+      {p ? <Link to={projectHref(p.org.slug, p.slug)}>{view.page.project.name}</Link> : <span>{view.page.project.name}</span>}
     </>
   );
 }
@@ -131,6 +132,7 @@ function ViewerContent({ src, embedded = false, qv, onVersion }: { src: Source; 
   const [view, setView] = useState<PageView | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [resultsOpen, setResultsOpen] = useState(() => !embedded && readQuery("panel") === "results");
+  const [infoOpen, setInfoOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   // @ 提醒对话框：null 关闭；pending = 从「还没投的人」打开（默认全选）
   const [mentionOpen, setMentionOpen] = useState<null | "header" | "pending">(null);
@@ -157,12 +159,18 @@ function ViewerContent({ src, embedded = false, qv, onVersion }: { src: Source; 
       .finally(fetchView);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
+  // 切换页面时默认折叠右侧信息，将最大空间留给正文
+  const pageKey = src.kind === "page" ? src.id : src.token;
+  useEffect(() => { setInfoOpen(false); }, [pageKey, view?.page.id]);
   // 登录状态变化时重新判定权限
   useEffect(load, [load, me?.user.id]);
   // 打开当前版本成功后服务端已把该页提醒标为已读：让工作台提醒在下次显示时重取
   useEffect(() => { if (view && src.kind === "page" && !qv) invalidateNotifications(); }, [view?.page.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useOwnOrg(embedded ? undefined : view?.page.org.id);
   useActiveProject(embedded ? undefined : view?.page.project.id);
+  const orgSlug = view?.page.org.slug;
+  const projectSlug = view?.page.project.slug;
+  useCanonicalPath(!embedded && src.kind === "page" && view && orgSlug && projectSlug ? pageHref(orgSlug, projectSlug, view.page.id) : null);
 
   const cv = view ? view.content.version ?? view.page.version : 0;
   const historical = !!view && cv < view.page.version;
@@ -216,7 +224,7 @@ function ViewerContent({ src, embedded = false, qv, onVersion }: { src: Source; 
       return (
         <AuthCard>
           <Notice tone="warning">{me ? "页面不存在，或你没有查看权限。" : "页面不存在，或需要登录后才能查看。"}</Notice>
-          {!me && <Button asChild><Link to={"/login?next=" + encodeURIComponent(location.pathname)}>去登录</Link></Button>}
+          {!me && <Button asChild><Link to={"/login?next=" + encodeURIComponent(location.pathname + location.search)}>去登录</Link></Button>}
         </AuthCard>
       );
     return <AuthCard><ErrorBox error={error} /><Button variant="outline" onClick={load}>重试</Button></AuthCard>;
@@ -227,6 +235,9 @@ function ViewerContent({ src, embedded = false, qv, onVersion }: { src: Source; 
   if (view.page.page_type === "requirement" && src.kind === "page") return <Suspense fallback={<ViewerSkeleton />}><RequirementView id={view.page.id} /></Suspense>;
 
   const pageId = view.page.id;
+  const shareUrl = src.kind === "page"
+    ? (view.page.url ?? `${location.origin}${pageHref(orgSlug, projectSlug, pageId)}`)
+    : location.href;
   const tone = toneOf(view.page.page_type, view.page.category);
   const vote = tone === "vote";
   const manage = !embedded && view.can_manage && src.kind === "page";
@@ -267,12 +278,10 @@ function ViewerContent({ src, embedded = false, qv, onVersion }: { src: Source; 
           <Crumbs view={view} /><span className="min-w-0 truncate">{(historical && view.content.title) || view.page.title}</span>
         </nav>
       </div>}
-      {/* 接口文档自带目录与代码栏，占满宽度，右栏下沉到底部；任务树是看板式表格，主栏铺满；其余长文类主栏最宽 --read-max，右栏紧跟 */}
-      <div className={cn("mt-[18px] grid items-start gap-7", !embedded && view.content.kind !== "api" && (taskPage
-        ? "min-[1100px]:grid-cols-[minmax(0,1fr)_340px] min-[1500px]:grid-cols-[minmax(0,1fr)_392px]"
-        : "min-[1100px]:grid-cols-[minmax(0,var(--read-max))_340px] min-[1500px]:grid-cols-[minmax(0,var(--read-max))_392px]"))}>
+      {/* 默认折叠右侧页面信息，正文占满全宽；展开后除嵌入式与自带三栏的接口文档外，切换为双栏布局 */}
+      <div className={cn("mt-[18px] grid grid-cols-1 items-start gap-7", infoOpen && !embedded && view.content.kind !== "api" && "min-[1100px]:grid-cols-[minmax(0,1fr)_340px] min-[1500px]:grid-cols-[minmax(0,1fr)_392px]")}>
         <div className="flex min-w-0 flex-col gap-4">
-          <section className="band flex items-start gap-4">
+          <section className="band flex items-start gap-3 sm:gap-4">
             <ToneIcon tone={tone} className="size-12 rounded-[14px] bg-tone-f text-tone [&_svg]:size-6 max-sm:hidden" />
             <div className="min-w-0 flex-1">
               <h1 data-vt={pageId} className="mb-1.5 w-fit text-[28px] leading-[1.25] font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] max-sm:text-[24px]">{(historical && view.content.title) || view.page.title}</h1>
@@ -291,8 +300,17 @@ function ViewerContent({ src, embedded = false, qv, onVersion }: { src: Source; 
                 </p>
               )}
             </div>
-            {manage && !view.page.closed_at && !historical && (
-              <Button variant="outline" size="sm" className="shrink-0" onClick={() => setMentionOpen("header")}><AtSign />提醒</Button>
+            {!embedded && (
+              <div className="flex shrink-0 items-center gap-2">
+                {src.kind === "page" && <FavoriteButton pageId={pageId} size="sm" showLabel />}
+                {manage && !view.page.closed_at && !historical && (
+                  <Button variant="outline" size="sm" className="shrink-0" onClick={() => setMentionOpen("header")}><AtSign />提醒</Button>
+                )}
+                <Button variant={infoOpen ? "secondary" : "outline"} size="sm" className="shrink-0" aria-expanded={infoOpen} aria-controls="page-info-aside" onClick={() => setInfoOpen((v) => !v)}>
+                  {infoOpen ? <PanelRightClose /> : <PanelRightOpen />}
+                  <span>{infoOpen ? "收起信息" : "页面信息"}</span>
+                </Button>
+              </div>
             )}
           </section>
           {view.page.closed_at && (
@@ -360,7 +378,7 @@ function ViewerContent({ src, embedded = false, qv, onVersion }: { src: Source; 
             <section ref={resultsRef} aria-label="结果" className="page-enter scroll-mt-24 rounded-[16px] border bg-card p-5">
               <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-[16px] font-semibold">全部结果</h2>
-                <Link to={`/pages/${pageId}/results`} className="link text-[13px]">在单独页面打开</Link>
+                <Link to={pageResultsHref(orgSlug, projectSlug, pageId)} className="link text-[13px]">在单独页面打开</Link>
               </div>
               <ResultsView src={src} pageId={pageId} manager={view.can_manage} compact mine={mine?.data ?? null} stream={stream}
                 spec={view.content.kind === "openui" ? view.content.spec : undefined} />
@@ -371,7 +389,7 @@ function ViewerContent({ src, embedded = false, qv, onVersion }: { src: Source; 
               <h2 className="mb-2.5 text-[13px] font-medium tracking-normal text-faint">同项目的相关页面</h2>
               <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
                 {related.map((p) => (
-                  <Link key={p.id} to={`/pages/${p.id}`} className="flex min-w-0 items-center gap-2.5 rounded-[14px] border bg-card px-3.5 py-3 outline-none transition-colors hover:border-input focus-visible:ring-[3px] focus-visible:ring-ring/80">
+                  <Link key={p.id} to={pageHref(p.org_slug ?? orgSlug, p.project_slug ?? projectSlug, p.id)} className="flex min-w-0 items-center gap-2.5 rounded-[14px] border bg-card px-3.5 py-3 outline-none transition-colors hover:border-input focus-visible:ring-[3px] focus-visible:ring-ring/80">
                     <ToneIcon tone={toneOf(p.page_type, p.category)} className="size-[34px] bg-tone-f text-tone [&_svg]:size-[18px]" />
                     <span className="min-w-0">
                       <b className="block truncate font-semibold">{p.title}</b>
@@ -383,7 +401,8 @@ function ViewerContent({ src, embedded = false, qv, onVersion }: { src: Source; 
             </section>
           )}
         </div>
-        <aside aria-label="页面信息" className="flex min-w-0 flex-col gap-3.5">
+        {infoOpen && (
+          <aside id="page-info-aside" aria-label="页面信息" className="page-enter flex min-w-0 flex-col gap-3.5">
           {taskPage && <TaskAside t={tasks} />}
           {collect && <Progress view={view} rows={rowsCv} showResults={showResults} vote={vote} now={now} tally={tally} labels={labels} mine={resp ? valuesOf(resp.data) : null} />}
           {versions.length > 0 && (
@@ -413,18 +432,28 @@ function ViewerContent({ src, embedded = false, qv, onVersion }: { src: Source; 
               <TokenUsageRow usage={view.usage} />
             </dl>
           </Box>
-          {src.kind === "page" && view.kb_entry !== undefined && <KbExtract type="page" id={pageId} orgId={view.page.org.id} entry={view.kb_entry} />}
+          {src.kind === "page" && view.kb_entry !== undefined && (
+            <KbExtract
+              type="page"
+              id={pageId}
+              orgId={view.page.org.id}
+              orgSlug={orgSlug}
+              projectSlug={projectSlug}
+              entry={view.kb_entry}
+            />
+          )}
           {showResults && (
             <Button variant="secondary" onClick={toggleResults} aria-expanded={resultsOpen}>{resultsOpen ? "收起结果" : `查看全部结果${count !== null ? ` ${count}` : ""}`}</Button>
           )}
           {!embedded && <div className="flex gap-2 [&>button]:h-[34px] [&>button]:rounded-[10px]">
-            <Button variant="outline" className="flex-1" onClick={() => (navigator.share ? navigator.share({ title: view.page.title, url: location.href }).catch(() => {}) : copyText(location.href, "已复制链接"))}>
+            <Button variant="outline" className="flex-1" onClick={() => (navigator.share ? navigator.share({ title: view.page.title, url: shareUrl }).catch(() => {}) : copyText(shareUrl, "已复制链接"))}>
               <Share2 />分享链接
             </Button>
-            <Button variant="outline" className="flex-1" onClick={() => copyText(location.href, "已复制链接")}><Link2 />复制链接</Button>
+            <Button variant="outline" className="flex-1" onClick={() => copyText(shareUrl, "已复制链接")}><Link2 />复制链接</Button>
             {manage && <Button variant="outline" onClick={() => setManageOpen(true)}><Settings2 />管理</Button>}
           </div>}
-        </aside>
+          </aside>
+        )}
       </div>
       {taskPage && <TaskDialogs t={tasks} />}
       {manage && (
@@ -543,7 +572,7 @@ function ManagePanel({ view, onSaved }: { view: PageView; onSaved: () => void })
             closed_at: view.page.closed_at ?? null, can_close: view.can_close }}
             groups={groups.data?.items ?? []}
             onSaved={() => (patchCachedPage(id), onSaved())}
-            onDeleted={() => (toast.ok("已删除"), navigate("/", true))} />
+            onDeleted={() => (toast.ok("已删除"), navigate(inOrg && view.page.org.slug ? orgHref(view.page.org.slug) : "/", true))} />
         ) : !page.error && <Loading />}
       </div>
       {view.page.page_type !== "requirement" && (
@@ -580,7 +609,7 @@ function ManagePanel({ view, onSaved }: { view: PageView; onSaved: () => void })
       <div className="grid gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-base font-bold">临时链接</h2>
-          <Link className="link text-[13px]" to={`/pages/${id}/links`}>管理全部临时链接</Link>
+          <Link className="link text-[13px]" to={pageLinksHref(view.page.org.slug, view.page.project.slug, id)}>管理全部临时链接</Link>
         </div>
         <p className="text-[13px] text-muted-foreground">让不在项目里的人（含未登录用户）查看并提交此页面，不受可见性限制。</p>
         <ShareLinkForm pageId={id} />

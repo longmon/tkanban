@@ -54,7 +54,7 @@ async fn non_superadmin_and_pat_forbidden() {
     let h = H::new().await;
     let sa = superadmin(&h, "sa@example.com").await;
     let u = register(&h, "u@example.com").await;
-    let org = create_org(&h, &u, "o").await; // 组织 owner 也不是超管
+    let org = create_org(&h, &u, "o1").await; // 组织 owner 也不是超管
     let (pat, _) = create_pat(&h, &sa, &["publish", "read_responses", "manage"], None, None).await;
     let paths: Vec<(&str, String, Option<Value>)> = vec![
         ("GET", "/api/admin/users".into(), None),
@@ -179,7 +179,7 @@ async fn assign_registered_user_without_touching_password() {
     let h = H::new().await;
     let sa = superadmin(&h, "sa@example.com").await;
     let owner = register(&h, "owner@example.com").await;
-    let org = create_org(&h, &owner, "o").await;
+    let org = create_org(&h, &owner, "o1").await;
     let p = create_project(&h, &owner, &org, "p").await;
     let g = create_group(&h, &owner, &org, "g").await;
     let u = register(&h, "u@example.com").await;
@@ -234,7 +234,7 @@ async fn disable_kicks_out_and_enable_restores() {
     let h = H::new().await;
     let sa = superadmin(&h, "sa@example.com").await;
     let u = register(&h, "u@example.com").await;
-    let org = create_org(&h, &u, "o").await;
+    let org = create_org(&h, &u, "o1").await;
     let (pat, pat_id) = create_pat(&h, &u, &["publish", "read_responses"], None, None).await;
     let (revoked, revoked_id) = create_pat(&h, &u, &["publish"], None, None).await;
     h.req(&u, "DELETE", &format!("/api/tokens/{revoked_id}"), None).await.ok(204);
@@ -368,4 +368,34 @@ async fn ordinary_users_unaffected() {
     let (sup, dis): (bool, Option<chrono::DateTime<chrono::Utc>>) =
         sqlx::query_as("SELECT is_superadmin, disabled_at FROM users WHERE email = 'u@example.com'").fetch_one(&h.db).await.unwrap();
     assert!(!sup && dis.is_none());
+}
+
+#[tokio::test]
+async fn create_org_rejects_reserved_slugs() {
+    let h = H::new().await;
+    let sa = superadmin(&h, "sa@example.com").await;
+
+    for bad in ["api", "admin", "manage", "o", "pages", "login", "favorites", "well-known"] {
+        let r = h
+            .req(
+                &sa,
+                "POST",
+                "/api/admin/orgs",
+                Some(json!({
+                    "name": "Reserved",
+                    "slug": bad,
+                    "owner": { "email": "notcreated@example.com", "display_name": "Nope" }
+                })),
+            )
+            .await;
+        assert_eq!((r.status, r.code()), (400, "validation_failed".into()), "admin create org slug={bad}");
+        assert_eq!(r.json()["error"]["details"]["fields"]["slug"], "该标识为系统保留路径，请换一个");
+    }
+
+    let orgs: i64 = sqlx::query_scalar("SELECT count(*) FROM orgs").fetch_one(&h.db).await.unwrap();
+    let users: i64 = sqlx::query_scalar("SELECT count(*) FROM users WHERE email = 'notcreated@example.com'")
+        .fetch_one(&h.db)
+        .await
+        .unwrap();
+    assert_eq!((orgs, users), (0, 0), "校验拦截不得留下组织或用户副作用");
 }

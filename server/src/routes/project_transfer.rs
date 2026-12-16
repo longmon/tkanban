@@ -17,7 +17,7 @@ use crate::{
     auth::Caller,
     authz::{Allow, OrgRole, ProjectRole, require_org, require_project},
     error::{AppError, AppResult, JsonBody, P},
-    util::{new_id, slug_field},
+    util::{RESERVED_PROJECT_SLUGS, new_id, project_slug_field},
 };
 
 type J = AppResult<Json<Value>>;
@@ -119,7 +119,7 @@ fn suggest_slug(base: &str, used: &mut HashSet<String>) -> String {
             trimmed = "project".into();
         }
         let candidate = format!("{trimmed}{suffix}");
-        if used.insert(candidate.clone()) {
+        if !RESERVED_PROJECT_SLUGS.contains(&candidate.as_str()) && used.insert(candidate.clone()) {
             return candidate;
         }
     }
@@ -1012,7 +1012,7 @@ pub async fn transfer_project(
     if r.target_org_id == source_org_id {
         return Err(AppError::field("target_org_id", "不能转移到当前所在工作区"));
     }
-    let override_slug = r.new_slug.as_deref().map(slug_field).transpose()?;
+    let override_slug = r.new_slug.as_deref().map(project_slug_field).transpose()?;
 
     let mut tx = st.db.begin().await?;
     if !r.dry_run {
@@ -1140,7 +1140,7 @@ pub async fn batch_projects(
             require_org(&st.db, &c, target_org_id, OrgRole::Admin, Allow::Session).await?;
             let mut overrides = HashMap::with_capacity(r.slug_overrides.len());
             for (k, v) in &r.slug_overrides {
-                overrides.insert(*k, slug_field(v)?);
+                overrides.insert(*k, project_slug_field(v)?);
             }
 
             let mut tx = st.db.begin().await?;
@@ -1286,11 +1286,15 @@ mod tests {
         assert_eq!(suggest_slug("app", &mut used), "app-3");
         assert!(used.contains("app-3"));
 
+        let from_reserved = suggest_slug("manage", &mut used);
+        assert_eq!(from_reserved, "manage-2");
+        assert!(project_slug_field(&from_reserved).is_ok());
+
         let long_base = "a-".repeat(20); // 40 chars ending with '-'
         let long_base = long_base.trim_end_matches('-');
         let s = suggest_slug(long_base, &mut used);
         assert!(s.len() <= 40, "slug too long: {s}");
-        assert!(slug_field(&s).is_ok(), "invalid suggested slug: {s}");
+        assert!(project_slug_field(&s).is_ok(), "invalid suggested slug: {s}");
     }
 
     #[test]

@@ -686,3 +686,43 @@ async fn item_material_uses_coarse_status_and_stage() {
     let detail = h.req(&w.owner, "GET", &format!("/api/kb/{eid}"), None).await.ok(200);
     assert_eq!(detail["source"]["label"], "INC-1");
 }
+
+#[tokio::test]
+async fn kb_urls_for_project_and_org_entries() {
+    let h = H::new().await;
+    let w = world(&h).await;
+
+    let proj_kb = h
+        .req(&w.editor, "POST", "/api/kb", Some(json!({ "title": "项目部署规范", "content": "内容 A", "project_id": w.proj })))
+        .await
+        .ok(201);
+    let pk_id = s(&proj_kb["id"]);
+    assert_eq!(proj_kb["org"]["slug"], "acme");
+    assert_eq!(proj_kb["project"]["slug"], "p");
+    assert_eq!(proj_kb["url"], format!("{PUBLIC}/acme/p/kb/{pk_id}"));
+
+    let org_kb = h
+        .req(&w.editor, "POST", "/api/kb", Some(json!({ "title": "工作区通用规范", "content": "内容 B", "org_id": w.org })))
+        .await
+        .ok(201);
+    let ok_id = s(&org_kb["id"]);
+    assert_eq!(org_kb["org"]["slug"], "acme");
+    assert!(org_kb["project"].is_null());
+    assert_eq!(org_kb["url"], format!("{PUBLIC}/acme/kb/{ok_id}"));
+
+    let list = h.req(&w.viewer, "GET", &format!("/api/kb?org_id={}", w.org), None).await.ok(200);
+    let items = list["items"].as_array().unwrap();
+    let find = |id: &str| items.iter().find(|it| it["id"] == id).unwrap().clone();
+    let li_proj = find(&pk_id);
+    assert_eq!(li_proj["org"]["slug"], "acme");
+    assert_eq!(li_proj["project"]["slug"], "p");
+    assert_eq!(li_proj["url"], format!("{PUBLIC}/acme/p/kb/{pk_id}"));
+    let li_org = find(&ok_id);
+    assert_eq!(li_org["org"]["slug"], "acme");
+    assert!(li_org["project"].is_null());
+    assert_eq!(li_org["url"], format!("{PUBLIC}/acme/kb/{ok_id}"));
+
+    let detail_org = h.req(&w.stranger, "GET", &format!("/api/kb/{ok_id}"), None).await.ok(200);
+    assert_eq!(detail_org["org"]["slug"], "acme");
+    assert_eq!(detail_org["url"], format!("{PUBLIC}/acme/kb/{ok_id}"));
+}

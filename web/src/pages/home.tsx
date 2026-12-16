@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { post } from "../api";
+import { isReservedOrgSlug, isReservedProjectSlug, orgHref, slugHint } from "../nav";
 import { Link, navigate } from "../router";
 import { Empty, ErrorBox, Field, FormDialog, Page, PageHeader, ROLE_LABEL, useAction, useSession } from "../ui";
 import type { Org } from "../types";
@@ -13,7 +14,13 @@ export const SLUG_RE = /^[a-z0-9](-?[a-z0-9]){0,39}$/;
 export const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 /** 名称转不出 slug（如全中文）时的兜底：prefix-4 位随机，同一个表单内保持不变 */
 export const useSlugFallback = (prefix: string) => useState(() => `${prefix}-${Math.random().toString(36).slice(2, 6)}`)[0];
-export const autoSlug = (name: string, fallback: string) => slugify(name) || (name.trim() ? fallback : "");
+export const autoSlug = (name: string, fallback: string, kind?: "org" | "project") => {
+  const s = slugify(name);
+  if (!s) return name.trim() ? fallback : "";
+  const hit = kind === "org" ? isReservedOrgSlug(s) : kind === "project" ? isReservedProjectSlug(s) : false;
+  if (!hit) return s;
+  return s.length <= 35 ? `${s}-team` : fallback;
+};
 
 /** 组织 / 项目卡片 */
 export function Tile({ to, title, desc, slug, role }: { to: string; title: string; desc?: string; slug: string; role?: string }) {
@@ -46,7 +53,7 @@ export function OrgsPage() {
         <Empty icon={<Building2 />} title="还没有加入任何组织">点右上角「新建组织」创建一个，或打开别人发给你的邀请链接加入。</Empty>
       ) : (
         <div className={TILES}>
-          {me!.orgs.map((o) => <Tile key={o.id} to={`/o/${o.slug}`} title={o.name} slug={o.slug} role={ROLE_LABEL[o.my_role]} />)}
+          {me!.orgs.map((o) => <Tile key={o.id} to={orgHref(o.slug)} title={o.name} slug={o.slug} role={ROLE_LABEL[o.my_role]} />)}
         </div>
       )}
       {creating && <NewOrgDialog onClose={() => setCreating(false)} />}
@@ -60,23 +67,25 @@ function NewOrgDialog({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const a = useAction();
+  const slugErr = slugHint(slug, "org");
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (slugErr) return;
     a.run(async () => {
       const o = await post<Org>("/orgs", { name, slug });
       await refresh();
-      navigate(`/o/${o.slug}`);
+      navigate(orgHref(o.slug));
     });
   };
   return (
     <FormDialog onClose={onClose} title="新建组织" desc="创建后你就是该组织的所有者。">
       <form onSubmit={submit} className="form">
-        <Field label="名称"><Input required maxLength={100} value={name} onChange={(e) => (setName(e.target.value), setSlug(autoSlug(e.target.value, fallback)))} /></Field>
-        <Field label="标识（slug）" hint="小写字母、数字、单个连字符，用于网址">
-          <Input required pattern={SLUG_RE.source} value={slug} onChange={(e) => setSlug(e.target.value)} className="font-mono" />
+        <Field label="名称"><Input required maxLength={100} value={name} onChange={(e) => (setName(e.target.value), setSlug(autoSlug(e.target.value, fallback, "org")))} /></Field>
+        <Field label="标识（slug）" hint={slugErr ? <span className="text-destructive">{slugErr}</span> : "小写字母、数字、单个连字符，用于网址"}>
+          <Input required pattern={SLUG_RE.source} value={slug} onChange={(e) => setSlug(e.target.value)} className="font-mono" aria-invalid={!!slugErr} />
         </Field>
         <ErrorBox error={a.error} />
-        <div className="form-actions"><Button type="button" variant="ghost" onClick={onClose}>取消</Button><Button type="submit" loading={a.busy} disabled={a.busy}>创建组织</Button></div>
+        <div className="form-actions"><Button type="button" variant="ghost" onClick={onClose}>取消</Button><Button type="submit" loading={a.busy} disabled={a.busy || !!slugErr}>创建组织</Button></div>
       </form>
     </FormDialog>
   );

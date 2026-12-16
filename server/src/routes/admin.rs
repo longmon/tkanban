@@ -19,7 +19,7 @@ use crate::{
     authz::OrgRole,
     error::{AppError, AppResult, JsonBody, P, Q, unique_violation},
     ratelimit::HOUR,
-    util::{PageQuery, hash_password, like_prefix, new_id, paginate, slug_field, text_field, ts},
+    util::{PageQuery, hash_password, like_prefix, new_id, org_slug_field, paginate, text_field, ts},
 };
 
 type J = AppResult<Json<Value>>;
@@ -567,7 +567,7 @@ pub struct CreateOrgReq {
 pub async fn create_org(State(st): State<AppState>, c: Caller, JsonBody(r): JsonBody<CreateOrgReq>) -> AppResult<(StatusCode, Json<Value>)> {
     let me = require_superadmin(&st.db, &c).await?;
     let name = text_field("name", &r.name, 1, 100)?;
-    let slug = slug_field(&r.slug)?;
+    let slug = org_slug_field(&r.slug)?;
     let new_owner = match (&r.owner_user_id, &r.owner) {
         (Some(_), None) => None,
         (None, Some(o)) => {

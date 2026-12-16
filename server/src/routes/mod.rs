@@ -5,6 +5,7 @@ mod chat;
 pub mod bug_map;
 pub mod comments;
 mod doc_transfer;
+mod favorites;
 mod files;
 mod groups;
 mod im;
@@ -166,6 +167,10 @@ pub fn api_router() -> Router<AppState> {
         .route("/me/notifications/{id}/read", post(notifications::read_one))
         .route("/me/stats", get(stats::me_stats))
         .route("/me/stats/detail", get(stats_detail::me_stats_detail))
+        // 个人收藏夹
+        .route("/me/favorites", get(favorites::list_favorites))
+        .route("/me/favorites/ids", get(favorites::list_favorite_ids))
+        .route("/me/favorites/{page_id}", axum::routing::put(favorites::add_favorite).delete(favorites::remove_favorite))
         .route("/bugs", post(bugs::create_bug_root).layer(DefaultBodyLimit::max(PAGE_BODY_LIMIT)))
         .route("/projects/{id}/bugs", get(bugs::list_bugs).post(bugs::create_bug).layer(DefaultBodyLimit::max(PAGE_BODY_LIMIT)))
         .route("/projects/{id}/bugs/no/{no}", get(bugs::get_bug_by_no))

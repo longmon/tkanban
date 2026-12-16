@@ -159,7 +159,7 @@ async fn page_crud_and_validation() {
     let id = publish_with(&h, &w.owner, base.clone()).await;
     let got = h.req(&w.owner, "GET", &format!("/api/pages/{id}"), None).await.ok(200);
     assert_eq!((got["version"].clone(), got["content"].clone(), got["can_manage"].clone()), (json!(1), json!("root = Stack([])"), json!(true)));
-    assert_eq!(got["url"], format!("{PUBLIC}/pages/{id}"));
+    assert_eq!(got["url"], format!("{PUBLIC}/acme/p/{id}"));
     assert_eq!(got["created_by"]["id"], w.owner.user_id.as_str());
     // 相同内容不升版本，不同内容 +1
     let r = h.req(&w.owner, "PATCH", &format!("/api/pages/{id}"), Some(json!({ "content": "root = Stack([])" }))).await.ok(200);
@@ -947,7 +947,7 @@ async fn activity_feed() {
     assert_eq!(mine[0]["actor"], json!({ "kind": "user", "name": "owner" }));
     assert_eq!(mine[2]["actor"], json!({ "kind": "anonymous", "name": "路人" }));
     assert_eq!(mine[4]["actor"], json!({ "kind": "user", "name": "viewer" }));
-    assert_eq!(mine[4]["page"]["project"], json!({ "id": w.proj, "name": "p" }));
+    assert_eq!(mine[4]["page"]["project"], json!({ "id": w.proj, "name": "p", "slug": "p" }));
     assert_eq!(mine[4]["page"]["page_type"], "general");
     // viewer：只见自己能看到的页面；无结果权限时 actor 为 null
     let vf = feed(w.viewer.clone(), String::new()).await;
@@ -1045,4 +1045,76 @@ async fn api_doc_pages() {
     // 数据库 CHECK 兜底
     let err = sqlx::query("UPDATE pages SET kind = 'openui' WHERE id = $1::uuid").bind(&id).execute(&h.db).await.unwrap_err();
     assert!(err.to_string().contains("pages_api_doc_kind_check"), "{err}");
+}
+
+#[tokio::test]
+async fn canonical_urls_and_share_link_red_line() {
+    let h = H::new().await;
+    let w = world(&h).await;
+
+    // 创建、列表、详情、更新、关闭、重新打开均返回 org_slug、project_slug 和规范 url
+    let created = h
+        .req(
+            &w.owner,
+            "POST",
+            "/api/pages",
+            Some(json!({ "project_id": w.proj, "title": "URL 规范页", "kind": "openui", "content": "root = Stack([])", "visibility": "project" })),
+        )
+        .await
+        .ok(201);
+    let pid = s(&created["id"]);
+    let expected_url = format!("{PUBLIC}/acme/p/{pid}");
+    let assert_page = |v: &Value| {
+        assert_eq!(v["org_slug"], "acme");
+        assert_eq!(v["project_slug"], "p");
+        assert_eq!(v["url"], expected_url);
+    };
+    assert_page(&created);
+
+    let listed = h.req(&w.owner, "GET", "/api/pages", None).await.ok(200);
+    assert_page(&listed["items"][0]);
+    assert_page(&h.req(&w.owner, "GET", &format!("/api/pages/{pid}"), None).await.ok(200));
+    assert_page(&h.req(&w.owner, "PATCH", &format!("/api/pages/{pid}"), Some(json!({ "title": "URL 规范页 v2" }))).await.ok(200));
+    assert_page(&h.req(&w.owner, "POST", &format!("/api/pages/{pid}/close"), None).await.ok(200));
+    assert_page(&h.req(&w.owner, "POST", &format!("/api/pages/{pid}/reopen"), None).await.ok(200));
+
+    // 动态接口包含 page.org_slug、page.project.slug、page.url
+    let act = h.req(&w.owner, "GET", "/api/activity", None).await.ok(200);
+    assert_eq!(act["items"][0]["page"]["org_slug"], "acme");
+    assert_eq!(act["items"][0]["page"]["project"], json!({ "id": w.proj, "name": "p", "slug": "p" }));
+    assert_eq!(act["items"][0]["page"]["url"], expected_url);
+
+    // 正常页面详情视图包含 org.slug、project.slug、page.url（含匿名查看 public 页）
+    let view = h.req(&w.owner, "GET", &format!("/api/pages/{pid}/view"), None).await.ok(200);
+    assert_eq!(view["page"]["org"]["slug"], "acme");
+    assert_eq!(view["page"]["project"]["slug"], "p");
+    assert_eq!(view["page"]["url"], expected_url);
+
+    let pub_id = publish(&h, &w.owner, &w.proj, "public", &[]).await;
+    let pub_view = h.req(&C::anon(), "GET", &format!("/api/pages/{pub_id}/view"), None).await.ok(200);
+    assert_eq!(pub_view["page"]["org"]["slug"], "acme");
+    assert_eq!(pub_view["page"]["project"]["slug"], "p");
+    assert_eq!(pub_view["page"]["url"], format!("{PUBLIC}/acme/p/{pub_id}"));
+
+    // 安全红线：匿名临时分享链接 /api/s/{token}（含直连与密码解锁，含 public 页面）绝不输出 org.slug / project.slug / page.url
+    for target in [&pid, &pub_id] {
+        let sl = h.req(&w.owner, "POST", &format!("/api/pages/{target}/share-links"), Some(json!({ "expires_in": 3600 }))).await.ok(201);
+        assert!(s(&sl["url"]).starts_with(&format!("{PUBLIC}/s/")));
+        let token = s(&sl["url"]).rsplit('/').next().unwrap().to_string();
+        let sv = h.req(&C::anon(), "GET", &format!("/api/s/{token}"), None).await.ok(200);
+        assert!(sv["page"]["org"].get("slug").is_none(), "share view leaked org.slug: {sv}");
+        assert!(sv["page"]["project"].get("slug").is_none(), "share view leaked project.slug: {sv}");
+        assert!(sv["page"].get("url").is_none(), "share view leaked page.url: {sv}");
+    }
+
+    let pw_link = h
+        .req(&w.owner, "POST", &format!("/api/pages/{pid}/share-links"), Some(json!({ "expires_in": 3600, "password": "secret-pw" })))
+        .await
+        .ok(201);
+    let pw_tok = s(&pw_link["url"]).rsplit('/').next().unwrap().to_string();
+    let grant = s(&h.req(&C::anon(), "POST", &format!("/api/s/{pw_tok}/unlock"), Some(json!({ "password": "secret-pw" }))).await.ok(200)["grant"]);
+    let pw_view = h.raw(&C::anon(), "GET", &format!("/api/s/{pw_tok}"), None, &[("x-share-grant", grant.as_str())]).await.ok(200);
+    assert!(pw_view["page"]["org"].get("slug").is_none());
+    assert!(pw_view["page"]["project"].get("slug").is_none());
+    assert!(pw_view["page"].get("url").is_none());
 }

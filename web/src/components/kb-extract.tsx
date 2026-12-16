@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BookOpenText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApiError, errMsg, get, post } from "../api";
+import { kbDetailHref } from "../nav";
 import { Link } from "../router";
 import { toast, useSession } from "../ui";
 import { Box } from "./side-box";
@@ -12,9 +13,25 @@ import type { KbBrief, KbEntry } from "../types";
 const POLL_MS = 5000;
 const POLL_MAX = 12;
 
-export function KbExtract({ type, id, orgId, entry }: { type: "story" | "bug" | "page"; id: string; orgId: string | undefined; entry: KbBrief | null | undefined }) {
+export function KbExtract({
+  type,
+  id,
+  orgId,
+  orgSlug,
+  projectSlug,
+  entry,
+}: {
+  type: "story" | "bug" | "page";
+  id: string;
+  orgId: string | undefined;
+  orgSlug?: string | null;
+  projectSlug?: string | null;
+  entry: KbBrief | null | undefined;
+}) {
   const { me } = useSession();
-  const role = me?.orgs.find((o) => o.id === orgId)?.my_role;
+  const org = me?.orgs.find((o) => o.id === orgId);
+  const role = org?.my_role;
+  const resolvedOrgSlug = orgSlug ?? org?.slug;
   const allowed = !!me?.user.is_superadmin || role === "owner" || role === "admin";
   const [cur, setCur] = useState<KbBrief | null>(entry ?? null);
   const [err, setErr] = useState<string | null>(null);
@@ -51,7 +68,7 @@ export function KbExtract({ type, id, orgId, entry }: { type: "story" | "bug" | 
       setBusy(false);
     }
   };
-  const view = cur && <Link to={`/kb/${cur.id}`} className="link text-[13px]">{has ? "查看知识" : "查看详情"}</Link>;
+  const view = cur && <Link to={kbDetailHref(resolvedOrgSlug, projectSlug, cur.id)} className="link text-[13px]">{has ? "查看知识" : "查看详情"}</Link>;
   const text = !cur ? "还没收进知识库。点按钮让大模型把它提炼成大白话。"
     : cur.status === "pending" ? "已提交，提炼中…完成后这里会显示「查看知识」，也可以稍后刷新。"
     : cur.status === "failed" ? "提炼失败，可以再试一次。"

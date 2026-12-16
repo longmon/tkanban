@@ -13,10 +13,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { ApiError, errMsg, get, patch, post, qs } from "../api";
-import { Link, navigate, useQuery } from "../router";
+import { Link, navigate, useCanonicalPath, useLocation, useQuery } from "../router";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ModuleMark } from "../shell";
-import { moduleHref, useModuleOverride, useOrg, useScope } from "../nav";
+import { bugEditHref, bugNewHref, moduleHref, pageHref, parseRouteScope, storyEditHref, storyNewHref, useModuleOverride, useOrg, useScope } from "../nav";
 import { useDocTitle } from "../title";
 import {
   AuthCard, BUG_STATUS_CLS, BUG_STATUS_LABEL, refreshBugSummary, BUG_SEVERITY_CLS, BUG_SEVERITY_LABEL, CheckField, CopyKey, Empty, ErrorBox, Field, fmtDue, fmtRel, fmtTime, FormDialog, Initial, Loading, MoreButton, NativeSelect, Notice, Page as PageBox, PageHeader, TableCard, usePaged,
@@ -25,6 +25,7 @@ import {
 import { isAdmin, NewProjectDialog } from "./org";
 import { patchCachedPage } from "../lib/feed-store";
 import { Box } from "../components/side-box";
+import { FavoriteButton } from "../components/favorite-button";
 import { Md, MdEditor } from "../components/markdown";
 import { reqAssignees, reqChip, reqTodo } from "../lib/todo";
 import { loginName, type BugStatus, type ItemType, type Page, type Paged, type ProjectGroupGrant, type ProjectMember, type ReqBrief, type ReqStatus, type Requirement } from "../types";
@@ -77,11 +78,14 @@ export default function RequirementView({ id }: { id: string }) {
   if (!r) return <PageBox><Loading rows={6} /></PageBox>;
   const me = r.me;
   const isBug = r.type.builtin === "bug";
+  const scopedRp = rp && curOrg && rp.org.id === curOrg.id ? rp : null;
+  const editOrgSlug = r.org.slug;
+  const editProjSlug = r.project.slug ?? rp?.slug;
   const panel = <StoryPanel key={r.type.id} r={r} onRefresh={refresh} onJump={wide ? undefined : () => setPanelOpen(false)} />;
   return <article data-tone="task" data-req="" data-bug={isBug ? "" : undefined} data-bug-key={isBug ? r.code : undefined} data-bug-status={isBug ? r.bug_status ?? undefined : undefined} className="flex flex-col">
     <div className="grid items-start gap-7 min-[1100px]:grid-cols-[minmax(0,var(--read-max))_380px] min-[1500px]:grid-cols-[minmax(0,var(--read-max))_420px]">
       <div className="flex min-w-0 flex-col gap-4">
-        <nav aria-label="路径" className="flex flex-wrap gap-2 text-[13px] text-faint"><Link to={moduleHref(isBug ? "/bugs" : "/stories", null, "", curOrg)}>{isBug ? "BUG / 反馈" : "需求管理"}</Link><span>/</span>{rp ? <Link to={moduleHref(isBug ? "/bugs" : "/stories", rp)}>{r.project.name}</Link> : <span>{r.project.name}</span>}{!isBug && <span>/ {r.code}</span>}</nav>
+        <nav aria-label="路径" className="flex flex-wrap gap-2 text-[13px] text-faint"><Link to={moduleHref(isBug ? "/bugs" : "/stories", scopedRp, "", curOrg)}>{isBug ? "BUG / 反馈" : "需求管理"}</Link><span>/</span>{rp ? <Link to={moduleHref(isBug ? "/bugs" : "/stories", rp)}>{r.project.name}</Link> : <span>{r.project.name}</span>}{!isBug && <span>/ {r.code}</span>}</nav>
           <section className="band flex flex-col gap-3">
             <div className="flex min-w-0 flex-col gap-2">
               <div className="flex flex-wrap items-center gap-2 text-[13px]">
@@ -113,7 +117,8 @@ export default function RequirementView({ id }: { id: string }) {
               {me.can_create_group && me.can_claim && (
                 <Button variant="ghost" disabled={busy} onClick={() => act(() => post(`/stories/${id}/group`), isBug ? "已创建处理群组" : "已创建需求群组")}>只建群组不认领</Button>
               )}
-              {me.can_edit && <Button variant="ghost" asChild><Link to={isBug ? `/bugs/${id}/edit` : `/stories/${id}/edit`}><Pencil />{isBug ? "编辑" : "编辑需求"}</Link></Button>}
+              {me.can_edit && <Button variant="ghost" asChild><Link to={isBug ? bugEditHref(editOrgSlug, editProjSlug, id) : storyEditHref(editOrgSlug, editProjSlug, id)}><Pencil />{isBug ? "编辑" : "编辑需求"}</Link></Button>}
+              <FavoriteButton pageId={r.id} showLabel size="sm" />
               {!me.can_claim && !me.transitions.length && !me.can_edit && <span className="text-[13px] text-muted-foreground">你可以查看这个{isBug ? " Bug" : "需求"}；被指派者、发起人和项目管理员可以推进状态。</span>}
             </div>
           </section>
@@ -241,7 +246,7 @@ export function LinkDialog({ r, stageId = null, onClose, onDone }: { r: Requirem
               options={[["", options.length ? "选择页面" : "没有可关联的页面"], ...options.map((p) => [p.id, `${p.title}（${PAGE_TYPE_LABEL[p.page_type]}）`] as [string, string])]} />
           </Field>
         )}
-        <Field label="或粘贴页面链接" hint="其他项目的页面也可以，只要你能看到"><Input value={pick} onChange={(e) => setPick(e.target.value)} placeholder="https://…/pages/…" /></Field>
+        <Field label="或粘贴页面链接" hint="其他项目的页面也可以，只要你能看到"><Input value={pick} onChange={(e) => setPick(e.target.value)} placeholder="https://…/org/project/…" /></Field>
         <Field label="放到阶段"><NativeSelect aria-label="放到阶段" value={stage} onChange={setStage} options={[...r.stages.map((s) => [s.id, s.name] as [string, string]), ["none", "未分阶段"]]} /></Field>
         <ErrorBox error={a.error ?? pages.error} />
         <div className="form-actions"><Button type="button" variant="ghost" onClick={onClose}>取消</Button><Button type="submit" loading={a.busy} disabled={a.busy}>关联</Button></div>
@@ -363,7 +368,8 @@ export function StoriesPage() {
   const projName = (id: string) => projects.find((x) => x.id === id)?.name;
   const canPublish = project ? project.can_publish : orgProjects.some((p) => p.can_publish);
   const defaultStoryProj = project?.can_publish ? project : orgProjects.find((p) => p.can_publish);
-  const newHref = `/stories/new${qs({ org: org?.slug, project: defaultStoryProj?.id, type: selected?.prefix })}`;
+  const extra = selected ? `type=${encodeURIComponent(selected.prefix)}` : undefined;
+  const newHref = storyNewHref(defaultStoryProj?.org.slug ?? org?.slug, defaultStoryProj?.slug, extra);
   const onNewStory = () => {
     if (projectsLoaded && !hasOrgProjects) {
       toast.err("当前工作区还没有项目，请先创建项目");
@@ -426,16 +432,19 @@ export function StoriesPage() {
           <TableCard><Table data-story-list="" className="max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
             <TableHeader><TableRow>
               <TableHead className="w-[96px]">编号</TableHead><TableHead>标题</TableHead>{!project && <TableHead className="max-md:hidden">项目</TableHead>}{!selected && <TableHead>类型</TableHead>}<TableHead>当前阶段</TableHead><TableHead>状态</TableHead><TableHead className="max-sm:hidden">优先级</TableHead>
-              <TableHead className="max-md:hidden">指派</TableHead><TableHead className="max-lg:hidden">期望完成</TableHead><TableHead className="max-sm:hidden">更新</TableHead>
+              <TableHead className="max-md:hidden">指派</TableHead><TableHead className="max-lg:hidden">期望完成</TableHead><TableHead className="max-sm:hidden">更新</TableHead><TableHead className="w-10 px-1.5! text-center"><span className="sr-only">收藏</span></TableHead>
             </TableRow></TableHeader>
             <TableBody>
               {shown.map((p) => {
                 const r = p.story!;
+                const pProj = projects.find((x) => x.id === p.project_id);
+                const pOrgSlug = p.org_slug ?? pProj?.org.slug ?? org?.slug;
+                const pProjSlug = p.project_slug ?? pProj?.slug ?? (p.project_id === project?.id ? project.slug : undefined);
                 return (
-                  <TableRow key={p.id} data-story-row={r.code}>
+                  <TableRow key={p.id} data-story-row={r.code} className="group">
                     <TableCell className="font-mono text-[12px] whitespace-nowrap text-muted-foreground"><CopyKey k={r.code} /></TableCell>
                     <TableCell className="max-w-[420px] max-sm:max-w-[96px]">
-                      <Link to={`/pages/${p.id}`} className="block truncate font-medium hover:underline">{p.title}</Link>
+                      <Link to={pageHref(pOrgSlug, pProjSlug, p.id)} className="block truncate font-medium hover:underline">{p.title}</Link>
                       {p.closed_at && <span className="text-[12px] text-faint">已关闭</span>}
                       {project && p.project_id !== project.id && <span data-story-linked="" className="text-[12px] text-faint">关联自 {projName(p.project_id) ?? "其他项目"}</span>}
                     </TableCell>
@@ -458,6 +467,7 @@ export function StoriesPage() {
                     <TableCell className="max-w-[200px] truncate max-md:hidden">{reqAssignees(p)}</TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground max-lg:hidden">{r.due_at ? fmtDue(r.due_at, new Date(now)) : "—"}</TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground max-sm:hidden" title={fmtTime(p.updated_at)}>{fmtRel(p.updated_at, new Date(now))}</TableCell>
+                    <TableCell className="w-10 px-1.5! text-center"><FavoriteButton pageId={p.id} size="xs" className="mx-auto" /></TableCell>
                   </TableRow>
                 );
               })}
@@ -526,16 +536,22 @@ export function RequirementEdit({ id }: { id?: string }) {
   const [typeId, setTypeId] = useState("");
   const selectedType = itemTypes.find((t) => t.id === typeId) ?? itemTypes.find((t) => t.prefix === typePrefix) ?? itemTypes.find((t) => t.builtin === "story") ?? itemTypes[0];
   useEffect(() => {
-    if (!id && types.data?.projectId === projectId && types.data.items.some((t) => t.builtin === "bug" && t.prefix === typePrefix)) navigate(projectId ? `/projects/${projectId}/bugs/new` : "/bugs/new", true);
-  }, [id, types.data, typePrefix, projectId]);
+    if (!id && types.data?.projectId === projectId && types.data.items.some((t) => t.builtin === "bug" && t.prefix === typePrefix)) {
+      const bugProj = allProjects.find((p) => p.id === projectId);
+      navigate(bugNewHref(bugProj?.org.slug ?? targetOrg?.slug, bugProj?.slug), true);
+    }
+  }, [id, types.data, typePrefix, projectId, allProjects, targetOrg?.slug]);
   const [stages, setStages] = useState<StageDraft[] | null>(null);
   const [adjusting, setAdjusting] = useState(false);
   const stageDraft = stages ?? selectedType?.default_stages.map((name) => ({ name })) ?? [];
   const stageError = stages ? validateStages(stages) : null;
   const r = existing.data;
   useEffect(() => {
-    if (r?.type.builtin === "bug") navigate(`/bugs/${r.id}/edit`, true);
-  }, [r]);
+    if (r?.type.builtin === "bug") {
+      const rp = allProjects.find((p) => p.id === r.project.id);
+      navigate(bugEditHref(r.org.slug, r.project.slug ?? rp?.slug, r.id), true);
+    }
+  }, [r, allProjects]);
   useDocTitle(existing.error ? "页面不存在" : r && `编辑 ${r.code}`);
   useEffect(() => {
     if (!r) return;
@@ -551,8 +567,22 @@ export function RequirementEdit({ id }: { id?: string }) {
   useEffect(() => {
     if (id) return;
     if (projectId && publishable.some((p) => p.id === projectId)) return;
-    setProjectId(publishable.find((p) => p.id === qp || p.slug === qp)?.id ?? publishable[0]?.id ?? "");
-  }, [id, projectId, publishable, qp]);
+    const matched = (scopedProject && publishable.find((p) => p.id === scopedProject.id))
+      ?? (qp ? publishable.find((p) => p.id === qp || p.slug === qp) : undefined)
+      ?? publishable[0];
+    setProjectId(matched?.id ?? "");
+  }, [id, projectId, publishable, scopedProject, qp]);
+
+  const [pathname, search = ""] = useLocation().split("?");
+  const route = parseRouteScope(pathname, search);
+  const selectedProj = publishable.find((p) => p.id === projectId);
+  const sp = new URLSearchParams(search);
+  const hasOrgOrProjParam = sp.has("org") || sp.has("project");
+  const editProjSlug = r ? (r.project.slug ?? allProjects.find((x) => x.id === r.project.id)?.slug) : undefined;
+  const canonicalPath = id
+    ? (r && r.type.builtin !== "bug" && r.org.slug && editProjSlug ? storyEditHref(r.org.slug, editProjSlug, r.id) : null)
+    : (selectedProj && (route.isLegacy || hasOrgOrProjParam) ? storyNewHref(selectedProj.org.slug, selectedProj.slug) : null);
+  useCanonicalPath(canonicalPath, id ? undefined : { stripParams: ["org", "project"] });
 
   // 编辑时沿用需求附件接口；插入光标由 MdEditor 处理。
   const uploadImage = async (f: File) => {
@@ -587,6 +617,8 @@ export function RequirementEdit({ id }: { id?: string }) {
     e.preventDefault();
     a.run(async () => {
       let pid = id;
+      let savedOrgSlug = r?.org.slug;
+      let savedProjSlug = editProjSlug;
       if (id) {
         const before = r!.linked_projects.map((p) => p.id).sort().join();
         await patch(`/stories/${id}`, {
@@ -601,6 +633,8 @@ export function RequirementEdit({ id }: { id?: string }) {
           story: { type_id: selectedType.id, ...(stages ? { stages: stages.map((s) => s.name.trim()) } : {}), body: text, priority: priority || null, due_at: fromLocal(due), assignees: { users, groups }, linked_project_ids: linked },
         });
         pid = p.id;
+        savedOrgSlug = p.org_slug ?? selectedProj?.org.slug ?? targetOrg?.slug;
+        savedProjSlug = p.project_slug ?? selectedProj?.slug;
         for (const f of files) {
           try {
             await post(`/stories/${pid}/files${qs({ name: f.name })}`, f);
@@ -611,7 +645,7 @@ export function RequirementEdit({ id }: { id?: string }) {
       }
       patchCachedPage(pid!);
       toast.ok(id ? "已保存" : "已创建需求");
-      navigate(`/pages/${pid}`);
+      navigate(pageHref(savedOrgSlug, savedProjSlug, pid!));
     });
   };
   if (existing.error) return <AuthCard><ErrorBox error={existing.error} /></AuthCard>;
@@ -651,10 +685,15 @@ export function RequirementEdit({ id }: { id?: string }) {
     );
   }
 
+  const detailHref = r ? pageHref(r.org.slug, editProjSlug, r.id) : "";
+  const listHref = r
+    ? moduleHref("/stories", editProjSlug ? { slug: editProjSlug, org: { slug: r.org.slug } } : null, "", { slug: r.org.slug })
+    : moduleHref("/stories", selectedProj ?? scopedProject ?? null, "", targetOrg);
+
   return (
     <PageBox className="max-w-none">
       <div data-req-form="">
-        <PageHeader crumbs={<><Link to="/">首页</Link>{r ? <Link to={`/pages/${r.id}`}>{r.code}</Link> : <span>需求管理</span>}</>}
+        <PageHeader crumbs={<><Link to={listHref}>需求管理</Link>{r && <Link to={detailHref}>{r.code}</Link>}</>}
           title={r ? `编辑 ${r.code}` : "新建需求"} desc={r ? undefined : "提给团队的新需求：写清背景与目标，附上补充文档，指派给成员或群组；被指派者会在首页「等我处理」看到。"} />
         {!id && <div className="mt-5 grid gap-3" role="group" aria-label="需求类型">
           <ErrorBox error={types.error} />
@@ -723,7 +762,7 @@ export function RequirementEdit({ id }: { id?: string }) {
           <div className="form-actions-bar min-[1100px]:col-start-1">
             <ErrorBox error={a.error} />
             <div className="form-actions">
-              <Button type="button" variant="ghost" onClick={() => (history.length > 1 ? history.back() : navigate("/"))}>取消</Button>
+              <Button type="button" variant="ghost" onClick={() => (history.length > 1 ? history.back() : navigate(r ? detailHref : listHref))}>取消</Button>
               <Button type="submit" loading={a.busy} disabled={a.busy || !projectId || (!id && (types.loading || !selectedType || !!stageError))}>{id ? "保存" : "创建需求"}</Button>
               {!id && <span className="ml-auto self-center text-xs text-muted-foreground">图片可在创建后的编辑页通过编辑器工具栏上传并插入正文。</span>}
             </div>

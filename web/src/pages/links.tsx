@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ApiError, del, get, post, qs } from "../api";
-import { Link } from "../router";
+import { pageHref, pageLinksHref } from "../nav";
+import { Link, useCanonicalPath } from "../router";
 import { AuthCard, CheckField, CopyText, Empty, ErrorBox, Field, fmtTime, FormDialog, Loading, NativeSelect, Notice, Page, PageHeader, TableCard, toast, useAction, useLoad, useOwnOrg } from "../ui";
 import type { PageView, ShareLink, ShareRequest } from "../types";
 
@@ -23,6 +24,9 @@ export function LinksPage({ id }: { id: string }) {
   // 用 view 端点取标题与权限，避免 GET /pages/{id} 带回最多 5MiB 的 content
   const page = useLoad(() => get<PageView>(`/pages/${id}/view`), [id]);
   useOwnOrg(page.data?.page.org.id);
+  const orgSlug = page.data?.page.org.slug;
+  const projectSlug = page.data?.page.project.slug;
+  useCanonicalPath(orgSlug && projectSlug ? pageLinksHref(orgSlug, projectSlug, page.data!.page.id) : null);
   const [inactive, setInactive] = useState(false);
   const links = useLoad(() => get<{ items: ShareLink[] }>(`/pages/${id}/share-links${qs({ include_inactive: inactive })}`), [id, inactive]);
   const a = useAction();
@@ -38,7 +42,7 @@ export function LinksPage({ id }: { id: string }) {
   }
   return (
     <Page>
-      <PageHeader crumbs={<Link to={`/pages/${id}`}>{page.data!.page.title}</Link>} title="临时链接"
+      <PageHeader crumbs={<Link to={pageHref(orgSlug, projectSlug, page.data!.page.id)}>{page.data!.page.title}</Link>} title="临时链接"
         desc="临时链接让不在项目里的人（含未登录用户）查看并提交此页面，不受页面可见性限制。"
         actions={<Button onClick={() => setCreating(true)}>新建链接</Button>} />
       <div className="stack">

@@ -195,7 +195,7 @@ async fn orgs_projects_groups_invites() {
 async fn pat_scopes_and_bounds() {
     let h = H::new().await;
     let u = register(&h, "u@example.com").await;
-    let org = create_org(&h, &u, "o").await;
+    let org = create_org(&h, &u, "o1").await;
     let p1 = create_project(&h, &u, &org, "p1").await;
     let p2 = create_project(&h, &u, &org, "p2").await;
     let grp = create_group(&h, &u, &org, "g").await;
@@ -645,7 +645,7 @@ async fn pat_update() {
     let h = H::new().await;
     let u = register(&h, "u@example.com").await;
     let other = register(&h, "other@example.com").await;
-    let org = create_org(&h, &u, "o").await;
+    let org = create_org(&h, &u, "o1").await;
     let p1 = create_project(&h, &u, &org, "p1").await;
     let foreign_org = create_org(&h, &other, "x").await;
     let foreign_p = create_project(&h, &other, &foreign_org, "xp").await;
@@ -708,4 +708,57 @@ async fn pat_update() {
     h.req(&u, "DELETE", &path, None).await.ok(204);
     let r = h.req(&u, "PATCH", &path, Some(json!({ "name": "x" }))).await;
     assert_eq!((r.status, r.code()), (409, "revoked".into()));
+}
+
+#[tokio::test]
+async fn reserved_slug_blacklists_and_slug_rename_updates_urls() {
+    let h = H::new().await;
+    let owner = register(&h, "owner@example.com").await;
+
+    for bad_org in relay::util::RESERVED_ORG_SLUGS {
+        let r = h.req(&owner, "POST", "/api/orgs", Some(json!({ "name": "保留词", "slug": bad_org }))).await;
+        assert_eq!((r.status, r.code()), (400, "validation_failed".into()), "org slug={bad_org}");
+        assert_eq!(r.json()["error"]["details"]["fields"]["slug"], "该标识为系统保留路径，请换一个");
+    }
+
+    // 仅项目级的保留词可作工作区 slug
+    let org_id = create_org(&h, &owner, "edit").await;
+    for bad_org in ["api", "admin", "manage", "o", "pages", "login", "install", "well-known"] {
+        let r = h.req(&owner, "PATCH", &format!("/api/orgs/{org_id}"), Some(json!({ "slug": bad_org }))).await;
+        assert_eq!((r.status, r.code()), (400, "validation_failed".into()), "patch org slug={bad_org}");
+    }
+    h.req(&owner, "PATCH", &format!("/api/orgs/{org_id}"), Some(json!({ "slug": "acme" }))).await.ok(200);
+
+    for bad_proj in relay::util::RESERVED_PROJECT_SLUGS {
+        let r = h
+            .req(&owner, "POST", &format!("/api/orgs/{org_id}/projects"), Some(json!({ "name": "保留项目", "slug": bad_proj })))
+            .await;
+        assert_eq!((r.status, r.code()), (400, "validation_failed".into()), "proj slug={bad_proj}");
+        assert_eq!(r.json()["error"]["details"]["fields"]["slug"], "该标识为系统保留路径，请换一个");
+    }
+
+    // 仅组织级的保留词可作项目 slug
+    let api_proj = create_project(&h, &owner, &org_id, "api").await;
+    for bad_proj in ["manage", "board", "stories", "bugs", "edit", "results", "links"] {
+        let r = h.req(&owner, "PATCH", &format!("/api/projects/{api_proj}"), Some(json!({ "slug": bad_proj }))).await;
+        assert_eq!((r.status, r.code()), (400, "validation_failed".into()), "patch proj slug={bad_proj}");
+    }
+
+    // 改名后页面列表与详情查看的规范 URL 随之更新
+    let pid = publish(&h, &owner, &api_proj, "project", &[]).await;
+    let before = h.req(&owner, "GET", &format!("/api/pages/{pid}"), None).await.ok(200);
+    assert_eq!(before["url"], format!("{PUBLIC}/acme/api/{pid}"));
+
+    h.req(&owner, "PATCH", &format!("/api/orgs/{org_id}"), Some(json!({ "slug": "acme-v2" }))).await.ok(200);
+    h.req(&owner, "PATCH", &format!("/api/projects/{api_proj}"), Some(json!({ "slug": "web-v2" }))).await.ok(200);
+
+    let after = h.req(&owner, "GET", &format!("/api/pages/{pid}"), None).await.ok(200);
+    assert_eq!(after["org_slug"], "acme-v2");
+    assert_eq!(after["project_slug"], "web-v2");
+    assert_eq!(after["url"], format!("{PUBLIC}/acme-v2/web-v2/{pid}"));
+
+    let view = h.req(&owner, "GET", &format!("/api/pages/{pid}/view"), None).await.ok(200);
+    assert_eq!(view["page"]["org"]["slug"], "acme-v2");
+    assert_eq!(view["page"]["project"]["slug"], "web-v2");
+    assert_eq!(view["page"]["url"], format!("{PUBLIC}/acme-v2/web-v2/{pid}"));
 }

@@ -18,14 +18,14 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { del, errMsg, get, patch, post, qs } from "../api";
-import { Link, navigate, setQuery, useQuery } from "../router";
+import { Link, navigate, setQuery, useCanonicalPath, useQuery } from "../router";
 import { Empty, ErrorBox, Field, fmtRel, fmtTime, ListSkeleton, Loading, MoreButton, Notice, Page, PageHeader, Panel, toast, useAction, useLoad, useMyProjects, useNow, usePaged } from "../ui";
 import { isAdmin, NewProjectDialog } from "./org";
 import { invalidateSummary } from "../lib/summary";
 import { BatchBar } from "../components/batch-bar";
 import { Md } from "../components/markdown";
 import { TransferDialog } from "../components/transfer-dialog";
-import { KB_PATH, moduleHref, useOrg, useScope } from "../nav";
+import { kbDetailHref, kbHref, kbNewHref, moduleHref, orgHref, pageHref, projectHref, useOrg, useScope } from "../nav";
 import { useDocTitle } from "../title";
 import type { BatchKbRes, KbEntry, KbList, KbSourceType, KbStatus } from "../types";
 
@@ -40,7 +40,10 @@ const STATUS_CLS: Record<KbStatus, string> = {
 };
 const DISABLED_TIP = "未启用知识库提炼：已排队的内容要等超级管理员在「系统管理 → 系统设置」启用并填写 API key 后才会生成大白话。";
 
-const sourceHref = (e: KbEntry) => (e.source.type === "submitted" ? null : `/pages/${e.source.id}`);
+const sourceHref = (e: KbEntry) =>
+  e.source.type === "submitted"
+    ? null
+    : pageHref(e.source.org_slug ?? e.org.slug, e.source.project_slug ?? e.project?.slug, e.source.id);
 
 function TypeChip({ t }: { t: KbSourceType }) {
   const Icon = TYPE_ICON[t];
@@ -141,8 +144,8 @@ export function KbPage() {
         crumbs={
           org ? (
             <>
-              <Link to={moduleHref("/", null, "", org)}>{org.name}</Link>
-              {project && <Link to={moduleHref("/", project, "", org)}>{project.name}</Link>}
+              <Link to={orgHref(org.slug)}>{org.name}</Link>
+              {project && <Link to={projectHref(org.slug, project.slug)}>{project.name}</Link>}
               <Link to={docsHref}>项目文档</Link>
             </>
           ) : undefined
@@ -172,7 +175,7 @@ export function KbPage() {
               </Button>
             )}
             {!noProjects && (
-              <Button asChild><Link to={moduleHref(`${KB_PATH}/new`, project ?? null, "", org)}><Plus />添加知识</Link></Button>
+              <Button asChild><Link to={kbNewHref(org.slug, project?.slug)}><Plus />添加知识</Link></Button>
             )}
           </>
         )} />
@@ -266,7 +269,7 @@ export function KbPage() {
                   {batchMode ? (
                     <span className="text-[15.5px] leading-snug font-semibold [overflow-wrap:anywhere]">{e.title}</span>
                   ) : (
-                    <Link to={`${KB_PATH}/${e.id}`} className="text-[15.5px] leading-snug font-semibold [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-[14px] hover:underline focus-visible:outline-none focus-visible:after:ring-[3px] focus-visible:after:ring-ring/80">
+                    <Link to={kbDetailHref(e.org.slug ?? org?.slug, e.project?.slug ?? null, e.id)} className="text-[15.5px] leading-snug font-semibold [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-[14px] hover:underline focus-visible:outline-none focus-visible:after:ring-[3px] focus-visible:after:ring-ring/80">
                       {e.title}
                     </Link>
                   )}
@@ -365,7 +368,7 @@ export function KbPage() {
           onClose={() => setCreatingProject(false)}
           onCreated={(p) => {
             setCreatingProject(false);
-            navigate(moduleHref(KB_PATH, p, "", org));
+            navigate(kbHref(org.slug, p.slug));
           }}
         />
       )}
@@ -380,7 +383,11 @@ export function KbView({ id }: { id: string }) {
   const a = useAction();
   const [editing, setEditing] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
-  const back = moduleHref(KB_PATH, project, "", org);
+  useCanonicalPath(
+    d.data?.org?.slug ? kbDetailHref(d.data.org.slug, d.data.project?.slug ?? null, d.data.id) : null,
+    { stripParams: ["org", "project"] },
+  );
+  const back = kbHref(d.data?.org?.slug ?? org?.slug, d.data ? (d.data.project?.slug ?? null) : project?.slug);
   useDocTitle(d.error ? "页面不存在" : d.data?.title);
   if (!d.data) return <Page className="read-page">{d.error ? <ErrorBox error={d.error} /> : <Loading />}</Page>;
   const e = d.data;

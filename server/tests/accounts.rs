@@ -27,7 +27,7 @@ async fn password_hash(h: &H, email: &str) -> String {
 async fn admin_creates_account_with_projects_and_groups() {
     let h = H::new().await;
     let owner = register(&h, "owner@example.com").await;
-    let org = create_org(&h, &owner, "o").await;
+    let org = create_org(&h, &owner, "o1").await;
     let p1 = create_project(&h, &owner, &org, "p1").await;
     let p2 = create_project(&h, &owner, &org, "p2").await;
     let og = create_group(&h, &owner, &org, "org-group").await;
@@ -135,7 +135,7 @@ async fn admin_creates_account_with_projects_and_groups() {
 async fn existing_email_conflicts_without_touching_user() {
     let h = H::new().await;
     let owner = register(&h, "owner@example.com").await;
-    let org = create_org(&h, &owner, "o").await;
+    let org = create_org(&h, &owner, "o1").await;
     let member = register(&h, "member@example.com").await;
     invite(&h, &owner, &org, json!({ "target_type": "org", "role": "member" }), &member).await;
     register(&h, "outsider@example.com").await;
@@ -161,7 +161,7 @@ async fn existing_email_conflicts_without_touching_user() {
 async fn first_login_must_change_password() {
     let h = H::new().await;
     let owner = register(&h, "owner@example.com").await;
-    let org = create_org(&h, &owner, "o").await;
+    let org = create_org(&h, &owner, "o1").await;
     let p1 = create_project(&h, &owner, &org, "p1").await;
     let r = create_account(&h, &owner, &org, json!({ "email": "new@example.com", "display_name": "New", "role": "member", "projects": [{ "project_id": p1, "role": "viewer" }] }))
         .await
@@ -205,7 +205,7 @@ async fn first_login_must_change_password() {
 async fn reset_one_time_password_only_before_first_change() {
     let h = H::new().await;
     let owner = register(&h, "owner@example.com").await;
-    let org = create_org(&h, &owner, "o").await;
+    let org = create_org(&h, &owner, "o1").await;
     let admin = register(&h, "admin@example.com").await;
     invite(&h, &owner, &org, json!({ "target_type": "org", "role": "admin" }), &admin).await;
     let legacy = register(&h, "legacy@example.com").await;
@@ -254,7 +254,7 @@ async fn legacy_users_unaffected() {
     let u = register(&h, "old@example.com").await;
     let me = h.req(&u, "GET", "/api/auth/me", None).await.ok(200);
     assert_eq!(me["user"]["must_change_password"], false);
-    let org = create_org(&h, &u, "o").await;
+    let org = create_org(&h, &u, "o1").await;
     h.req(&u, "GET", &format!("/api/orgs/{org}/projects"), None).await.ok(200);
     // 旧用户改密码可以与当前相同（行为不变）
     h.req(&u, "POST", "/api/auth/password/change", Some(json!({ "current_password": "password-123", "new_password": "password-123" }))).await.ok(204);

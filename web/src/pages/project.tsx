@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { del, get, patch, post, put, qs } from "../api";
-import { moduleHref } from "../nav";
+import { groupHref, moduleHref, orgHref, projectHref, slugHint } from "../nav";
 import { Link, navigate } from "../router";
 import {
   AuthCard, CheckField, Empty, ErrorBox, Field, fmtTime, FormDialog, loadMyProjects, Loading, MoreButton, NativeSelect, Notice, Page as Shell,
@@ -54,7 +54,7 @@ export function ProjectPage({ orgSlug, projectSlug }: { orgSlug: string; project
   const admin = proj.data?.my_role === "admin" || org?.my_role === "owner" || org?.my_role === "admin";
   const [tab, setTab] = useTab(admin ? ["overview", "members", "settings"] : ["overview", "members"]);
   if (proj.loading && !proj.data) return <Loading />;
-  if (!org || !proj.data) return <AuthCard title="项目不存在或无权访问"><p className="text-sm"><Link className="link" to="/">返回项目大厅</Link></p></AuthCard>;
+  if (!org || !proj.data) return <AuthCard title="项目不存在或无权访问"><p className="text-sm"><Link className="link" to={org ? orgHref(org.slug) : "/"}>返回项目大厅</Link></p></AuthCard>;
   const p = proj.data;
   const projectRef = { slug: p.slug, org: { slug: org.slug } };
   return (
@@ -62,7 +62,7 @@ export function ProjectPage({ orgSlug, projectSlug }: { orgSlug: string; project
       {/* 项目头部（各分段共用）：面包屑「工作区 / 项目 角色」；下一行项目大标题紧跟分段，右侧提供直达三大支柱快捷入口 */}
       <header className="grid gap-2">
         <span className="flex min-w-0 flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
-          <Link to={`/?org=${encodeURIComponent(org.slug)}`} className="hover:text-foreground">{org.name}</Link><span aria-hidden="true">/</span>
+          <Link to={orgHref(org.slug)} className="hover:text-foreground">{org.name}</Link><span aria-hidden="true">/</span>
           <span className="truncate">{p.name}</span>
           <Badge variant="secondary">{p.my_role ? ROLE_LABEL[p.my_role] : "工作区管理员"}</Badge>
         </span>
@@ -219,7 +219,7 @@ function Members({ org, project, admin }: { org: Org; project: Project; admin: b
       await del(`/projects/${project.id}/members/${uid}`);
       if (self) {
         await loadMyProjects(true);
-        navigate(`/o/${org.slug}`);
+        navigate(orgHref(org.slug));
       } else list.reload();
     });
   return (
@@ -300,7 +300,7 @@ function ProjectGroups({ org, project, admin }: { org: Org; project: Project; ad
                 <div className="list-stat">{g.member_count !== undefined && <><b>{g.member_count}</b> 人</>}</div>
                 <div className="list-actions">
                   <span className="self-center text-[13px] text-muted-foreground">{ROLE_LABEL[g.role]}</span>
-                  {own && <Button size="sm" variant="ghost" asChild><Link to={`/o/${org.slug}/groups/${g.group.id}`}>成员</Link></Button>}
+                  {own && <Button size="sm" variant="ghost" asChild><Link to={groupHref(org.slug, g.group.id)}>成员</Link></Button>}
                   {admin && <Button size="sm" variant="ghost" onClick={() => setEditing(g)}>编辑</Button>}
                   {admin && !own && (
                     <Button size="sm" variant="ghost-destructive" disabled={a.busy}
@@ -397,7 +397,7 @@ function ProjectSettings({ org, project, onSaved }: { org: Org; project: Project
             refreshBugSummary();
             invalidateFeeds();
             invalidateNotifications();
-            navigate(`/o/${org.slug}`);
+            navigate(orgHref(org.slug));
           })}>删除项目</Button>} />
       <Panel title="事项类型" className="xl:col-span-2"><ProjectItemTypes project={project} /></Panel>
       <ErrorBox error={a.error} />
@@ -410,7 +410,7 @@ function ProjectSettings({ org, project, onSaved }: { org: Org; project: Project
           onClose={() => setTransferring(false)}
           onSuccess={(res, targetOrg) => {
             const nextSlug = "project" in res ? res.project.slug : project.slug;
-            navigate(`/o/${targetOrg.slug}/p/${nextSlug}`);
+            navigate(projectHref(targetOrg.slug, nextSlug));
           }}
         />
       )}
@@ -423,14 +423,16 @@ function ProjectSettings({ org, project, onSaved }: { org: Org; project: Project
 function ProjectEditDialog({ org, project, onClose, onSaved }: { org: Org; project: Project; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState({ name: project.name, slug: project.slug, description: project.description });
   const a = useAction();
+  const slugErr = slugHint(f.slug, "project");
   const save = (e: FormEvent) => {
     e.preventDefault();
+    if (slugErr) return;
     a.run(async () => {
       const p = await patch<Project>(`/projects/${project.id}`, f);
       await loadMyProjects(true);
       toast.ok("已保存");
       onClose();
-      if (p.slug !== project.slug) navigate(`/o/${org.slug}/p/${p.slug}?tab=settings`, true);
+      if (p.slug !== project.slug) navigate(projectHref(org.slug, p.slug, "tab=settings"), true);
       else onSaved();
     });
   };
@@ -438,10 +440,12 @@ function ProjectEditDialog({ org, project, onClose, onSaved }: { org: Org; proje
     <FormDialog onClose={onClose} title="编辑项目">
       <form onSubmit={save} className="form">
         <Field label="名称"><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-        <Field label="标识（slug）"><Input required pattern={SLUG_RE.source} value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value })} /></Field>
+        <Field label="标识（slug）" hint={slugErr ? <span className="text-destructive">{slugErr}</span> : undefined}>
+          <Input required pattern={SLUG_RE.source} value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value })} className="font-mono" aria-invalid={!!slugErr} />
+        </Field>
         <Field label="描述"><Textarea rows={3} maxLength={2000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         <ErrorBox error={a.error} />
-        <div className="form-actions"><Button type="button" variant="ghost" onClick={onClose}>取消</Button><Button type="submit" loading={a.busy} disabled={a.busy}>保存</Button></div>
+        <div className="form-actions"><Button type="button" variant="ghost" onClick={onClose}>取消</Button><Button type="submit" loading={a.busy} disabled={a.busy || !!slugErr}>保存</Button></div>
       </form>
     </FormDialog>
   );

@@ -11,6 +11,7 @@ import { Box } from "@/components/side-box";
 import { Lightbox, type LightboxItem } from "@/components/lightbox";
 import { del, errMsg, get, patch, post, qs } from "@/api";
 import { Link } from "@/router";
+import { groupHref, pageHref } from "@/nav";
 import { cn } from "@/lib/utils";
 import { BUG_SEVERITY_LABEL, BUG_STATUS_LABEL, CopyKey, ErrorBox, fmtDue, fmtRel, fmtTime, Initial, isClosed, PAGE_TYPE_LABEL, REQ_STATUS_LABEL, LEGACY_REQ_STATUS_LABEL, toast, toneOf, ToneIcon, useLoad, useMyProjects, useNow, useTab, VIS_LABEL } from "@/ui";
 import type { BugStatus, ItemComment, Page, Requirement, ReqFile, ReqLink } from "@/types";
@@ -69,7 +70,14 @@ export function StoryPanel({ r, onRefresh, onJump }: { r: Requirement; onRefresh
         {me.can_edit_stages && <div className="flex justify-end pt-2"><Button size="sm" variant="ghost" onClick={() => setDlg("stages")}>调整阶段</Button></div>}
       </div>}
       {tab === "info" && <div className="grid gap-3">
-          <KbExtract type={isBug ? "bug" : "story"} id={r.id} orgId={r.org.id} entry={r.kb_entry} />
+          <KbExtract
+            type={isBug ? "bug" : "story"}
+            id={r.id}
+            orgId={r.org.id}
+            orgSlug={r.org.slug}
+            projectSlug={r.project.slug ?? myProjects?.find((p) => p.id === r.project.id)?.slug}
+            entry={r.kb_entry}
+          />
           <div data-req-assign=""><Box title={<><Users className="size-4" />指派</>} label="指派" actions={me.can_edit && <Button size="sm" variant="ghost" onClick={() => setDlg("assign")}>改指派</Button>}>
             {r.assignees.users.length + r.assignees.groups.length === 0 ? <p className="text-[13px] text-muted-foreground">还没有指派。</p> : (
               <ul className="flex flex-wrap gap-1.5 text-[13px]">
@@ -80,7 +88,7 @@ export function StoryPanel({ r, onRefresh, onJump }: { r: Requirement; onRefresh
           </Box></div>
           <Box title={isBug ? "处理群组" : "需求群组"} label={isBug ? "处理群组" : "需求群组"}>
             {r.group ? (
-              <p className="text-[13px]"><Link to={`/o/${r.org.slug}/groups/${r.group.id}`} className="link font-medium">{r.group.name}</Link>
+              <p className="text-[13px]"><Link to={groupHref(r.org.slug, r.group.id)} className="link font-medium">{r.group.name}</Link>
                 <span className="mt-1 block text-faint">相关文档发到这个群组；agent 发布时带 story={r.code}。</span></p>
             ) : <p className="text-[13px] text-muted-foreground">认领时自动创建；也可以不认领先创建。</p>}
           </Box>
@@ -305,19 +313,25 @@ export function ItemLinks({ r, onRefresh, onPeek }: { r: Requirement; onRefresh:
         {groups.map((g) => <section key={g.key} id={g.key} aria-label={g.name} data-link-group={g.name} data-link-current={g.current ? "" : undefined} data-unstaged={g.id === null ? "" : undefined} className="scroll-mt-20">
           <h4 className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-muted-foreground">{g.name}{g.current && <small className="font-medium text-primary">当前</small>}<small className="font-normal text-faint tabular-nums">{g.links.length}</small></h4>
           <ul className="grid">
-            {g.links.map((l) => <li key={l.page_id} className="flex min-w-0 items-center gap-1 border-b py-1.5 last:border-0">
-              {l.visible ? <>
-                <Link to={`/pages/${l.page_id}`} className="group/link flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] py-0.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/80">
-                  <ToneIcon tone={toneOf(l.page_type)} className="bg-tone-f text-tone" />
-                  <span className="grid min-w-0">
-                    <b className="truncate text-sm font-medium group-hover/link:underline">{l.title}</b>
-                    <small className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[12px] text-faint">{PAGE_TYPE_LABEL[l.page_type]}{status(l)}<time dateTime={l.updated_at} title={fmtTime(l.updated_at)}>更新于 {fmtRel(l.updated_at, new Date(now))}</time></small>
-                  </span>
-                </Link>
-                <Button size="icon" variant="ghost" aria-label={`预览 ${l.title}`} onClick={() => onPeek({ kind: "page", id: l.page_id, title: l.title })}><Eye /></Button>
-              </> : <span className="flex-1 py-1.5 text-sm text-muted-foreground">无权限查看</span>}
-              {r.me.can_contribute && <LinkMenu r={r} link={l} busy={busy} onMove={(stageId) => act(() => patch(`/stories/${r.id}/links/${l.page_id}`, { stage_id: stageId }), "已移动关联")} onRemove={() => act(() => del(`/stories/${r.id}/links/${l.page_id}`), "已取消关联")} />}
-            </li>)}
+            {g.links.map((l) => {
+              const mp = meta.data?.find((x) => x?.id === l.page_id);
+              const href = l.visible ? pageHref(l.org_slug ?? mp?.org_slug ?? r.org.slug, l.project_slug ?? mp?.project_slug, l.page_id) : undefined;
+              return (
+                <li key={l.page_id} className="flex min-w-0 items-center gap-1 border-b py-1.5 last:border-0">
+                  {l.visible ? <>
+                    <Link to={href!} className="group/link flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] py-0.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/80">
+                      <ToneIcon tone={toneOf(l.page_type)} className="bg-tone-f text-tone" />
+                      <span className="grid min-w-0">
+                        <b className="truncate text-sm font-medium group-hover/link:underline">{l.title}</b>
+                        <small className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[12px] text-faint">{PAGE_TYPE_LABEL[l.page_type]}{status(l)}<time dateTime={l.updated_at} title={fmtTime(l.updated_at)}>更新于 {fmtRel(l.updated_at, new Date(now))}</time></small>
+                      </span>
+                    </Link>
+                    <Button size="icon" variant="ghost" aria-label={`预览 ${l.title}`} onClick={() => onPeek({ kind: "page", id: l.page_id, title: l.title, href })}><Eye /></Button>
+                  </> : <span className="flex-1 py-1.5 text-sm text-muted-foreground">无权限查看</span>}
+                  {r.me.can_contribute && <LinkMenu r={r} link={l} busy={busy} onMove={(stageId) => act(() => patch(`/stories/${r.id}/links/${l.page_id}`, { stage_id: stageId }), "已移动关联")} onRemove={() => act(() => del(`/stories/${r.id}/links/${l.page_id}`), "已取消关联")} />}
+                </li>
+              );
+            })}
           </ul>
         </section>)}
       </div>

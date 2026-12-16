@@ -17,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { del, get, patch, post, qs } from "../api";
+import { groupHref, orgManageHref, projectHref, slugHint } from "../nav";
 import { Link, navigate } from "../router";
 import {
   AuthCard, CheckField, CopyText, Empty, ErrorBox, Field, fmtTime, FormDialog, ListSkeleton, Loading, MoreButton, NativeSelect, Notice, Page, PAGE_TABS_LIST, PAGE_TABS_TRIGGER,
@@ -197,7 +198,7 @@ function Projects({ org }: { org: Org }) {
             return (
               <div key={p.id} className="relative">
                 <Link
-                  to={`/o/${org.slug}/p/${p.slug}`}
+                  to={projectHref(org.slug, p.slug)}
                   className={cn("surface lift group flex min-h-[112px] flex-col gap-1.5 p-4", admin && "pr-12")}
                 >
                   <span className="flex items-center gap-2.5">
@@ -227,7 +228,7 @@ function Projects({ org }: { org: Org }) {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-44">
-                        <DropdownMenuItem onSelect={() => navigate(`/o/${org.slug}/p/${p.slug}?tab=settings`)}>
+                        <DropdownMenuItem onSelect={() => navigate(projectHref(org.slug, p.slug, "tab=settings"))}>
                           <Settings />项目设置
                         </DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => setTransferItems([{ id: p.id, name: p.name, slug: p.slug }])}>
@@ -330,23 +331,27 @@ export function NewProjectDialog({ org, onClose, onCreated }: { org: { id: strin
   const fallback = useSlugFallback("p");
   const [f, setF] = useState({ name: "", slug: "", description: "" });
   const a = useAction();
+  const slugErr = slugHint(f.slug, "project");
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (slugErr) return;
     a.run(async () => {
       const p = await post<Project>(`/orgs/${org.id}/projects`, f);
       await loadMyProjects(true);
       if (onCreated) onCreated(p);
-      else navigate(`/o/${org.slug}/p/${p.slug}`);
+      else navigate(projectHref(org.slug, p.slug));
     });
   };
   return (
     <FormDialog onClose={onClose} title="新建项目">
       <form onSubmit={submit} className="form">
-        <Field label="名称"><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value, slug: autoSlug(e.target.value, fallback) })} /></Field>
-        <Field label="标识（slug）"><Input required pattern={SLUG_RE.source} value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value })} /></Field>
+        <Field label="名称"><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value, slug: autoSlug(e.target.value, fallback, "project") })} /></Field>
+        <Field label="标识（slug）" hint={slugErr ? <span className="text-destructive">{slugErr}</span> : "小写字母、数字、单个连字符，用于网址"}>
+          <Input required pattern={SLUG_RE.source} value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value })} className="font-mono" aria-invalid={!!slugErr} />
+        </Field>
         <Field label="描述"><Textarea rows={2} maxLength={2000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         <ErrorBox error={a.error} />
-        <div className="form-actions"><Button type="button" variant="ghost" onClick={onClose}>取消</Button><Button type="submit" loading={a.busy} disabled={a.busy}>创建项目</Button></div>
+        <div className="form-actions"><Button type="button" variant="ghost" onClick={onClose}>取消</Button><Button type="submit" loading={a.busy} disabled={a.busy || !!slugErr}>创建项目</Button></div>
       </form>
     </FormDialog>
   );
@@ -416,7 +421,7 @@ function Groups({ org }: { org: Org }) {
               </div>
               <div className="list-stat"><b>{g.member_count}</b> 人</div>
               <div className="list-actions">
-                <Button size="sm" variant="ghost" asChild><Link to={`/o/${org.slug}/groups/${g.id}`}>成员</Link></Button>
+                <Button size="sm" variant="ghost" asChild><Link to={groupHref(org.slug, g.id)}>成员</Link></Button>
                 {admin && <Button size="sm" variant="ghost" onClick={() => setEditing(g)}>编辑</Button>}
               </div>
             </div>
@@ -481,10 +486,10 @@ export function GroupPage({ orgSlug, groupId }: { orgSlug: string; groupId: stri
   const [dlg, setDlg] = useState<null | "add" | "edit">(null);
   const a = useAction();
   if (group.loading && !group.data) return <Page><Loading /></Page>;
-  if (!org || !group.data) return <AuthCard title="群组不存在或无权访问"><p className="text-sm"><Link className="link" to={org ? `/o/${org.slug}?tab=groups` : "/"}>返回</Link></p></AuthCard>;
+  if (!org || !group.data) return <AuthCard title="群组不存在或无权访问"><p className="text-sm"><Link className="link" to={org ? orgManageHref(org.slug, "groups") : "/"}>返回</Link></p></AuthCard>;
   const g = group.data;
   const admin = isAdmin(org) || proj.data?.my_role === "admin";
-  const back = pid && proj.data ? `/o/${org.slug}/p/${proj.data.slug}?tab=members` : `/o/${org.slug}?tab=groups`;
+  const back = pid && proj.data ? projectHref(org.slug, proj.data.slug, "tab=members") : orgManageHref(org.slug, "groups");
   const remove = (uid: string) =>
     a.run(async () => {
       await del(`/groups/${g.id}/members/${uid}`);
@@ -494,7 +499,7 @@ export function GroupPage({ orgSlug, groupId }: { orgSlug: string; groupId: stri
   return (
     <Page>
       <PageHeader
-        crumbs={<><Link to={`/o/${org.slug}`}>{org.name}</Link>{proj.data && <Link to={back}>{proj.data.name}</Link>}<Link to={back}>群组</Link></>}
+        crumbs={<><Link to={orgManageHref(org.slug)}>{org.name}</Link>{proj.data && <Link to={back}>{proj.data.name}</Link>}<Link to={back}>群组</Link></>}
         title={g.name} badge={g.project && <Badge variant="info">项目：{g.project.name}</Badge>} desc={g.description || undefined}
         actions={<>
           <Button variant="outline" asChild><Link to={back}>返回</Link></Button>
@@ -908,23 +913,27 @@ function OrgEditDialog({ org, onClose }: { org: Org; onClose: () => void }) {
   const { refresh } = useSession();
   const [f, setF] = useState({ name: org.name, slug: org.slug });
   const a = useAction();
+  const slugErr = slugHint(f.slug, "org");
   const save = (e: FormEvent) => {
     e.preventDefault();
+    if (slugErr) return;
     a.run(async () => {
       const o = await patch<Org>(`/orgs/${org.id}`, f);
       await refresh();
       toast.ok("已保存");
       onClose();
-      if (o.slug !== org.slug) navigate(`/o/${o.slug}?tab=settings`, true);
+      if (o.slug !== org.slug) navigate(orgManageHref(o.slug, "tab=settings"), true);
     });
   };
   return (
     <FormDialog onClose={onClose} title="编辑组织">
       <form onSubmit={save} className="form">
         <Field label="名称"><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-        <Field label="标识（slug）"><Input required pattern={SLUG_RE.source} value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value })} /></Field>
+        <Field label="标识（slug）" hint={slugErr ? <span className="text-destructive">{slugErr}</span> : undefined}>
+          <Input required pattern={SLUG_RE.source} value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value })} className="font-mono" aria-invalid={!!slugErr} />
+        </Field>
         <ErrorBox error={a.error} />
-        <div className="form-actions"><Button type="button" variant="ghost" onClick={onClose}>取消</Button><Button type="submit" loading={a.busy} disabled={a.busy}>保存</Button></div>
+        <div className="form-actions"><Button type="button" variant="ghost" onClick={onClose}>取消</Button><Button type="submit" loading={a.busy} disabled={a.busy || !!slugErr}>保存</Button></div>
       </form>
     </FormDialog>
   );

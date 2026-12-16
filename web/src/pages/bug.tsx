@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { errMsg, get, patch, post, qs } from "../api";
-import { Link, navigate, useQuery } from "../router";
+import { Link, navigate, useCanonicalPath, useLocation, useQuery } from "../router";
 import {
   AuthCard, BUG_SEVERITY_CLS, BUG_SEVERITY_LABEL, BUG_STATUS_CLS, BUG_STATUS_LABEL, CheckField, CopyKey, Empty, ErrorBox, Field, fmtRel, fmtTime, Loading,
   MoreButton, NativeSelect, Notice, Page as PageBox, PageHeader, PAGE_TABS_LIST, PAGE_TABS_TRIGGER, refreshBugSummary, TableCard, toast, useAction, useActiveProject,
@@ -19,8 +19,9 @@ import {
 import { isAdmin, NewProjectDialog } from "./org";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MdEditor, upErr } from "../components/markdown";
+import { FavoriteButton } from "../components/favorite-button";
 import { ModuleMark } from "../shell";
-import { moduleHref, useOrg, useScope } from "../nav";
+import { bugEditHref, bugNewHref, getRememberedProject, moduleHref, pageHref, parseRouteScope, useOrg, useScope } from "../nav";
 import { useDocTitle } from "../title";
 import { useSummary } from "../lib/summary";
 import { loginName, type Bug, type BugBrief, type BugCounts, type BugFile, type BugSeverity, type BugStatus, type MyBug, type Paged, type ProjectMember } from "../types";
@@ -38,19 +39,23 @@ const short = (h: string | null | undefined) => (h ? h.slice(0, 8) : "");
 const Pill = ({ cls, children, ...p }: { cls: string; children: ReactNode; [k: `data-${string}`]: string }) =>
   <span {...p} className={cn("inline-flex rounded-full px-2 py-px text-[12px] font-medium whitespace-nowrap", cls)}>{children}</span>;
 
-/** 回项目 Bug 列表的地址（需要组织 / 项目 slug，从「我的项目」里按 id 找） */
-function useProjectBugsUrl(projectId: string | undefined) {
+/** 回项目 Bug 列表的地址（优先使用直接拿到的 orgSlug/projectSlug，缺失时从「我的项目」里按 id 找） */
+function useProjectBugsUrl(projectId: string | undefined, orgSlug?: string, projectSlug?: string) {
   const projects = useMyProjects();
   const p = (projects.data ?? []).find((x) => x.id === projectId);
-  return moduleHref("/bugs", p);
+  if (p) return moduleHref("/bugs", p);
+  if (orgSlug && projectSlug) return moduleHref("/bugs", { slug: projectSlug, org: { slug: orgSlug } });
+  return moduleHref("/bugs", undefined);
 }
 
 // ---------------------------------------------------------------- 列表表格（项目 Bug Tab 与我的 Bug 共用）
 
 function BugTable({ items, withProject }: { items: (BugBrief | MyBug)[]; withProject?: boolean }) {
   const now = useNow();
+  const orgSlug = useOrg()?.slug;
+  const { project: scopedProject, projects } = useScope();
   return (
-    <TableCard><Table data-bug-list="">
+    <TableCard><Table data-bug-list="" className="max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
       <TableHeader><TableRow>
         <TableHead className="w-[84px]">编号</TableHead><TableHead>标题</TableHead>
         {withProject && <TableHead className="max-md:hidden">项目</TableHead>}
@@ -58,13 +63,18 @@ function BugTable({ items, withProject }: { items: (BugBrief | MyBug)[]; withPro
         <TableHead className="max-md:hidden">指派</TableHead><TableHead className="max-lg:hidden">来源</TableHead>
         {!withProject && <TableHead className="max-lg:hidden">分支 / commit</TableHead>}
         <TableHead className="max-sm:hidden">更新</TableHead>
+        <TableHead className="w-10 px-1.5! text-center"><span className="sr-only">收藏</span></TableHead>
       </TableRow></TableHeader>
       <TableBody>
-        {items.map((b) => (
-          <TableRow key={b.id} data-bug-row={b.key} data-severity={b.severity}>
+        {items.map((b) => {
+          const mp = projects.find((x) => x.id === b.project_id);
+          const bOrgSlug = b.org_slug ?? ("project" in b ? b.project.org_slug : undefined) ?? mp?.org.slug ?? orgSlug;
+          const bProjSlug = b.project_slug ?? ("project" in b ? b.project.slug : undefined) ?? mp?.slug ?? (scopedProject?.id === b.project_id ? scopedProject.slug : undefined);
+          return (
+          <TableRow key={b.id} data-bug-row={b.key} data-severity={b.severity} className="group">
             <TableCell className={cn("border-l-[3px] font-mono text-[12px] whitespace-nowrap text-muted-foreground", SEV_BAR[b.severity])}><CopyKey k={b.key} /></TableCell>
             <TableCell className="max-w-[360px]">
-              <Link to={`/pages/${b.id}`} className="block truncate font-medium hover:underline">{b.title}</Link>
+              <Link to={pageHref(bOrgSlug, bProjSlug, b.id)} className="block truncate font-medium hover:underline">{b.title}</Link>
               {(b.comments_count > 0 || b.files_count > 0) && (
                 <span className="flex gap-2.5 text-[12px] text-faint">
                   {b.comments_count > 0 && <span className="inline-flex items-center gap-1"><MessageSquare className="size-3" />{b.comments_count}</span>}
@@ -85,8 +95,10 @@ function BugTable({ items, withProject }: { items: (BugBrief | MyBug)[]; withPro
               </TableCell>
             )}
             <TableCell className="whitespace-nowrap text-muted-foreground max-sm:hidden" title={fmtTime(b.updated_at)}>{fmtRel(b.updated_at, new Date(now))}</TableCell>
+            <TableCell className="w-10 px-1.5! text-center"><FavoriteButton pageId={b.id} size="xs" className="mx-auto" /></TableCell>
           </TableRow>
-        ))}
+          );
+        })}
       </TableBody>
     </Table></TableCard>
   );
@@ -130,7 +142,10 @@ export function BugList({ projectId, projectName }: { projectId: string; project
   const list = usePaged<BugBrief>(path);
   // 统计条不随筛选变：单独取一次（limit=1 只为拿 counts）
   const counts = useLoad(() => get<{ counts?: BugCounts }>(`/projects/${projectId}/bugs?limit=1`).then((r) => r.counts ?? null), [projectId]);
-  const newHref = `/projects/${projectId}/bugs/new`;
+  const org = useOrg();
+  const { project: scopedProject, projects } = useScope();
+  const proj = (scopedProject?.id === projectId ? scopedProject : undefined) ?? projects.find((p) => p.id === projectId);
+  const newHref = bugNewHref(proj?.org.slug ?? org?.slug, proj?.slug);
   const filtered = q || status !== "all" || severity !== "all" || mine || external;
   const pickStat = (k: keyof BugCounts) =>
     k === "critical_open" ? (setSeverity(severity === "critical" ? "all" : "critical"), setStatus("unresolved")) : (setStatus(status === k ? "all" : k), setSeverity("all"));
@@ -202,6 +217,7 @@ function MyBugs() {
   const list = usePaged<MyBug>(org ? `/me/bugs${qs({ org_id: org.id, scope: scope === "feedback" ? "open" : scope, source: scope === "feedback" ? "external" : null, status: status === "all" ? null : status, severity: severity === "all" ? null : severity, limit: 50 })}` : null);
   const all = useSummary(org?.id);
   const n = (k: string) => (k === "assigned" ? sum?.assigned_open : k === "reported" ? sum?.reported_open : k === "feedback" ? all?.bugs.feedback : undefined);
+  const defaultBugProj = getRememberedProject(org?.id, orgProjects);
   return (
     <PageBox className="max-w-none">
       <PageHeader title={TITLE} desc="当前组织里你所在的项目，按严重程度排在前面；外部反馈是 agent（MCP）或程序（API）提交的。"
@@ -213,7 +229,7 @@ function MyBugs() {
                 toast.err("当前工作区还没有项目，请先创建项目");
                 return;
               }
-              navigate(`/bugs/new${qs({ org: org?.slug })}`);
+              navigate(bugNewHref(defaultBugProj?.org.slug ?? org?.slug, defaultBugProj?.slug));
             }}
           >
             <Plus />新建 Bug
@@ -279,13 +295,21 @@ export function BugEdit({ projectId, id }: { projectId?: string; id?: string }) 
   const b = existing.data;
   const pid = projectId ?? b?.project_id;
   useActiveProject(pid);
-  const back = useProjectBugsUrl(pid);
+  const myProjects = useMyProjects().data ?? [];
+  const proj = pid ? myProjects.find((x) => x.id === pid) : undefined;
+  const orgSlug = b?.org_slug ?? b?.project?.org_slug ?? proj?.org.slug;
+  const projectSlug = b?.project_slug ?? b?.project?.slug ?? proj?.slug;
+  const canonicalPath = id
+    ? (b && orgSlug && projectSlug ? bugEditHref(orgSlug, projectSlug, b.id) : null)
+    : (projectId && proj ? bugNewHref(proj.org.slug, proj.slug) : null);
+  useCanonicalPath(canonicalPath, !id && projectId ? { stripParams: ["org", "project"] } : undefined);
+  const back = useProjectBugsUrl(pid, orgSlug, projectSlug);
   useDocTitle(existing.error ? "页面不存在" : b && `编辑 ${b.key}`);
   if (!id && !projectId) return <BugNew />;
   if (existing.error) return <AuthCard><ErrorBox error={existing.error} /></AuthCard>;
   if (id && !b) return <PageBox><Loading rows={6} /></PageBox>;
   if (b && !b.can_edit) return <AuthCard><Notice tone="warning">只有报告人、指派人和项目编辑及以上可以编辑这个 Bug。</Notice></AuthCard>;
-  return <BugForm key={b?.id ?? "new"} bug={b ?? null} projectId={pid!} back={back} />;
+  return <BugForm key={b?.id ?? "new"} bug={b ?? null} projectId={pid!} back={back} orgSlug={orgSlug} projectSlug={projectSlug} />;
 }
 
 /** /bugs/new：先选项目（仅当前工作区的项目），再填表单 */
@@ -296,6 +320,8 @@ function BugNew() {
   const projects = useMyProjects();
   const qp = useQuery("project");
   const orgParam = useQuery("org");
+  const [pathname, search = ""] = useLocation().split("?");
+  const route = parseRouteScope(pathname, search);
   const [pick, setPick] = useState("");
   const [creatingProject, setCreatingProject] = useState(false);
 
@@ -317,6 +343,12 @@ function BugNew() {
   );
 
   const pid = (pick && orgProjects.some((p) => p.id === pick) ? pick : undefined) ?? urlMatchedProject?.id ?? orgProjects[0]?.id;
+  const selectedProj = orgProjects.find((p) => p.id === pid) ?? urlMatchedProject;
+  const sp = new URLSearchParams(search);
+  const canonicalNew = selectedProj && (route.isLegacy || sp.has("org") || sp.has("project"))
+    ? bugNewHref(selectedProj.org.slug, selectedProj.slug)
+    : null;
+  useCanonicalPath(canonicalNew, { stripParams: ["org", "project"] });
 
   if (projects.error) return <AuthCard><ErrorBox error={projects.error} /></AuthCard>;
   if (projects.loading && !projects.data) return <PageBox><Loading rows={6} /></PageBox>;
@@ -350,10 +382,15 @@ function BugNew() {
       <NativeSelect aria-label="项目" value={pid} onChange={setPick} options={orgProjects.map((p) => [p.id, `${p.org.name} / ${p.name}`] as [string, string])} />
     </Field>
   );
-  return <BugForm key={pid} bug={null} projectId={pid} back={moduleHref("/bugs", null, "", targetOrg)} picker={picker} />;
+  const backHref = moduleHref("/bugs", selectedProj ?? null, "", targetOrg);
+  return <BugForm key={pid} bug={null} projectId={pid} back={backHref} orgSlug={selectedProj?.org.slug} projectSlug={selectedProj?.slug} picker={picker} />;
 }
 
-function BugForm({ bug, projectId, back, picker }: { bug: Bug | null; projectId: string; back: string; picker?: ReactNode }) {
+function BugForm({ bug, projectId, back, orgSlug, projectSlug, picker }: { bug: Bug | null; projectId: string; back: string; orgSlug?: string; projectSlug?: string; picker?: ReactNode }) {
+  const myProjects = useMyProjects().data ?? [];
+  const formProj = myProjects.find((p) => p.id === projectId);
+  const bugOrgSlug = bug?.org_slug ?? bug?.project?.org_slug ?? orgSlug ?? formProj?.org.slug;
+  const bugProjSlug = bug?.project_slug ?? bug?.project?.slug ?? projectSlug ?? formProj?.slug;
   const [title, setTitle] = useState(bug?.title ?? "");
   const [text, setText] = useState(bug?.description ?? "");
   const [severity, setSeverity] = useState<BugSeverity>(bug?.severity ?? "normal");
@@ -377,7 +414,7 @@ function BugForm({ bug, projectId, back, picker }: { bug: Bug | null; projectId:
         await patch(`/bugs/${bug.id}`, body);
         refreshBugSummary();
         toast.ok("已保存");
-        return navigate(`/pages/${bug.id}`);
+        return navigate(pageHref(bugOrgSlug, bugProjSlug, bug.id));
       }
       // 占位的 blob: 地址不发给服务端，图片上传后再回写描述
       const holders = [...pending.current.keys()].filter((u) => text.includes(u));
@@ -404,14 +441,14 @@ function BugForm({ bug, projectId, back, picker }: { bug: Bug | null; projectId:
       }
       refreshBugSummary();
       toast.ok(`已提交 ${created.key}`);
-      navigate(`/pages/${created.id}`);
+      navigate(pageHref(created.org_slug ?? created.project?.org_slug ?? bugOrgSlug, created.project_slug ?? created.project?.slug ?? bugProjSlug, created.id));
     });
   };
   const toggle = (uid: string, on: boolean) => setUsers((l) => (on ? [...l, uid] : l.filter((x) => x !== uid)));
   return (
     <PageBox className="max-w-none">
       <div data-bug-form="">
-        <PageHeader crumbs={<><Link to={back}>Bug</Link>{bug && <Link to={`/pages/${bug.id}`}>{bug.key}</Link>}</>}
+        <PageHeader crumbs={<><Link to={back}>Bug</Link>{bug && <Link to={pageHref(bugOrgSlug, bugProjSlug, bug.id)}>{bug.key}</Link>}</>}
           title={bug ? `编辑 ${bug.key}` : "新建 Bug"} desc={bug ? undefined : "写清复现步骤、期望结果和实际结果；截图可直接粘贴到描述里。"} />
         {/* 宽屏：主栏（标题、描述）+ 右栏（项目、严重程度、指派、附件），栅格与详情页一致；窄屏依次排列，操作按钮在最后 */}
         <form onSubmit={submit} className={cn("form-with-bar mt-6 grid items-start gap-x-7 gap-y-5 min-[1100px]:grid-rows-[auto_auto_1fr] min-[1100px]:gap-y-0", WIDE_COLS, !bug && "[--md-editor-offset:380px]")}>
@@ -445,7 +482,7 @@ function BugForm({ bug, projectId, back, picker }: { bug: Bug | null; projectId:
           <div className="form-actions-bar min-[1100px]:col-start-1">
             <ErrorBox error={a.error} />
             <div className="form-actions">
-              <Button type="button" variant="ghost" onClick={() => (history.length > 1 ? history.back() : navigate(back))}>取消</Button>
+              <Button type="button" variant="ghost" onClick={() => (history.length > 1 ? history.back() : navigate(bug ? pageHref(bugOrgSlug, bugProjSlug, bug.id) : back))}>取消</Button>
               <Button type="submit" loading={a.busy} disabled={a.busy}>{bug ? "保存" : "提交 Bug"}</Button>
             </div>
           </div>

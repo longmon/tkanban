@@ -281,7 +281,7 @@ pub async fn list_bugs(State(st): State<AppState>, c: Caller, P(pid): P<Uuid>, Q
     .fetch_one(&st.db)
     .await?;
     Ok(Json(json!({
-        "items": rows.iter().map(brief_json).collect::<Vec<_>>(), "next_cursor": next.flatten(),
+        "items": rows.iter().map(|r| brief_json(r, &st.cfg.public_url)).collect::<Vec<_>>(), "next_cursor": next.flatten(),
         "counts": { "open": open, "in_progress": in_progress, "fixed": fixed, "closed": closed, "critical_open": critical_open },
     })))
 }
@@ -352,9 +352,6 @@ pub async fn my_bugs(State(st): State<AppState>, c: Caller, Q(q): Q<MyQuery>) ->
     struct M {
         #[sqlx(flatten)]
         b: Row,
-        project_name: String,
-        project_slug: String,
-        org_slug: String,
         sev_rank: i32,
     }
     let mut rows: Vec<M> = sqlx::query_as(&format!(
@@ -364,7 +361,7 @@ pub async fn my_bugs(State(st): State<AppState>, c: Caller, Q(q): Q<MyQuery>) ->
             AND ($6::int IS NULL OR {SEV_RANK} > $6 OR ({SEV_RANK} = $6 AND (b.updated_at, b.id) < ($7::timestamptz, $8::uuid)))
           ORDER BY sev_rank, b.updated_at DESC, b.id DESC LIMIT $9",
         my_projects_cte("$11", "$12"),
-        brief_sql(&format!(", ap.name AS project_name, ap.slug AS project_slug, ap.org_slug, {SEV_RANK} AS sev_rank"))
+        brief_sql(&format!(", {SEV_RANK} AS sev_rank"))
     ))
     .bind(uid)
     .bind(pat.and_then(|p| p.org_id))
@@ -386,8 +383,8 @@ pub async fn my_bugs(State(st): State<AppState>, c: Caller, Q(q): Q<MyQuery>) ->
     let items: Vec<Value> = rows
         .iter()
         .map(|m| {
-            let mut v = brief_json(&m.b);
-            v["project"] = json!({ "id": m.b.project_id, "name": m.project_name, "slug": m.project_slug, "org_slug": m.org_slug });
+            let mut v = brief_json(&m.b, &st.cfg.public_url);
+            v["project"] = json!({ "id": m.b.project_id, "name": m.b.project_name, "slug": m.b.project_slug, "org_slug": m.b.org_slug });
             v
         })
         .collect();

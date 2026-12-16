@@ -103,6 +103,9 @@ async fn apply_approve_view_revoke() {
     assert_eq!(redeem(&h, &other, &access).await.code(), "share_access_invalid");
     let v = view(&h, &token, Some(&grant)).await.ok(200);
     assert_eq!(v["share_link"]["id"], link_id.as_str());
+    assert!(v["page"]["org"].get("slug").is_none(), "email_request share leaked org.slug: {v}");
+    assert!(v["page"]["project"].get("slug").is_none(), "email_request share leaked project.slug: {v}");
+    assert!(v["page"].get("url").is_none(), "email_request share leaked page.url: {v}");
     // 授权访客可以按临时链接方式提交（计数）
     let body = json!({ "data": { "x": 1 }, "nickname": "访客" }).to_string();
     let r = h.raw(&C::anon(), "POST", &format!("/api/s/{token}/responses"), Some(body), &[("x-share-grant", &grant)]).await;

@@ -402,6 +402,7 @@ function StorageGroup({ s, onSaved, onDirty }: GroupProps & { s: StorageSettings
       throw e;
     }
     setRisk(null);
+    setTest(null);
     toast.ok("已保存");
     dr.commit(storageInit(r.storage));
     onSaved();
@@ -446,14 +447,19 @@ function StorageGroup({ s, onSaved, onDirty }: GroupProps & { s: StorageSettings
             <Input type="password" autoComplete="off" value={f.secret_access_key} onChange={(e) => dr.set({ secret_access_key: e.target.value })}
               placeholder={s.secret_set ? "留空 = 不修改" : ""} required={s3 && !s.secret_set} />
           </F>
-          <div className="flex items-center gap-2 sm:col-span-2">
-            <CheckField checked={f.path_style} onChange={(v) => dr.set({ path_style: v })}>Path-style 地址（MinIO 等自建服务需要；R2 / AWS 不用勾）</CheckField>
-            {dr.changed("path_style") && <Dirty />}
+          <div className="grid gap-2 sm:col-span-2">
+            <div className="flex items-center gap-2">
+              <CheckField checked={f.path_style} onChange={(v) => dr.set({ path_style: v })}>Path-style 地址（Cloudflare R2、MinIO 等推荐勾选；AWS S3 可不勾）</CheckField>
+              {dr.changed("path_style") && <Dirty />}
+            </div>
+            {f.endpoint.toLowerCase().includes("r2.cloudflarestorage.com") && !f.path_style && (
+              <Notice tone="warning">检测到 Cloudflare R2 域名，建议勾选上方的「Path-style 地址」，以避免虚拟主机域名（bucket.xxx.r2.cloudflarestorage.com）导致 TLS 握手失败。</Notice>
+            )}
           </div>
         </div>
-        <TestRow busy={t.busy} disabled={t.busy || a.busy || !s.secret_set} onTest={() => void runTest()} error={t.error}
-          note={!s.secret_set ? "保存 Secret 后才能测试。" : connDirty ? "测试用的是已保存的配置，新改的参数要先保存。" : "用已保存的配置写入、读取、删除一个临时对象。"}
-          result={test && { ok: test.ok, text: test.ok ? `${test.ms} ms：写入、读取、删除临时对象均正常。` : `${test.ms} ms：${test.error}` }} />
+        <TestRow busy={t.busy} disabled={t.busy || a.busy || !s.secret_set || connDirty} onTest={() => void runTest()} error={t.error}
+          note={connDirty ? "连接参数有未保存修改，请先点击下方「保存」再测试连接" : !s.secret_set ? "保存 Secret 后才能测试。" : "用已保存的配置写入、读取、删除一个临时对象。"}
+          result={connDirty ? null : test && { ok: test.ok, text: test.ok ? `${test.ms} ms：写入、读取、删除临时对象均正常。` : `${test.ms} ms：${test.error}` }} />
       </Sub>
       <ErrorBox error={a.error} />
       <AlertDialog open={risk !== null} onOpenChange={(o) => !o && setRisk(null)}>

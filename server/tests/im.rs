@@ -196,7 +196,7 @@ async fn every_event_enqueues() {
     let bid = s(&b["id"]);
     let md = last(outbox(&h).await);
     assert!(md.contains("新 Bug BUG-1") && md.contains("<font color=\"warning\">致命</font>") && md.contains("支付失败"), "{md}");
-    assert!(md.ends_with(&format!("[查看详情]({PUBLIC}/bugs/{bid})")), "{md}");
+    assert!(md.ends_with(&format!("[查看详情]({PUBLIC}/acme/p/{bid})")), "{md}");
     h.req(&w.editor, "PATCH", &format!("/api/bugs/{bid}"), Some(json!({ "assignee_ids": [w.viewer.user_id] }))).await.ok(200);
     assert!(last(outbox(&h).await).contains("指派变更"));
     // 指派没变 → 不推
@@ -221,6 +221,7 @@ async fn every_event_enqueues() {
     .await;
     let md = last(outbox(&h).await);
     assert!(md.contains("新需求 STORY-1") && md.contains("退款") && md.contains("P1") && md.contains("viewer"), "{md}");
+    assert!(md.ends_with(&format!("[查看详情]({PUBLIC}/acme/p/{sid})")), "{md}");
     assert_eq!(outbox(&h).await.len(), 1, "需求只推 story，不再推 page");
     h.req(&w.editor, "PATCH", &format!("/api/stories/{sid}"), Some(json!({ "assignees": { "users": ["viewer@example.com", "editor@example.com"] } }))).await.ok(200);
     assert!(last(outbox(&h).await).contains("指派变更"));
@@ -249,6 +250,7 @@ async fn every_event_enqueues() {
     let pid = page(&h, &w.editor, &w.proj, "周报", "project", &[]).await;
     let md = last(outbox(&h).await);
     assert!(md.contains("新页面") && md.contains("周报") && md.contains("一句话摘要"), "{md}");
+    assert!(md.ends_with(&format!("[查看详情]({PUBLIC}/acme/p/{pid})")), "{md}");
     h.req(&w.editor, "PATCH", &format!("/api/pages/{pid}"), Some(json!({ "content": "root = Stack([Text(\"v2\")])" }))).await.ok(200);
     assert!(last(outbox(&h).await).contains("页面更新到 v2"));
     // 只改标题不推
@@ -256,11 +258,12 @@ async fn every_event_enqueues() {
     h.req(&w.editor, "PATCH", &format!("/api/pages/{pid}"), Some(json!({ "title": "周报 2" }))).await.ok(200);
     assert_eq!(outbox(&h).await.len(), n);
     clear(&h).await;
-    publish_with(&h, &w.editor, json!({ "project_id": w.proj, "title": "发版说明", "kind": "openui", "content": "root = Stack([])", "visibility": "project", "notify_im": true }))
+    let npid = publish_with(&h, &w.editor, json!({ "project_id": w.proj, "title": "发版说明", "kind": "openui", "content": "root = Stack([])", "visibility": "project", "notify_im": true }))
         .await;
     let v = outbox(&h).await;
     assert_eq!(v.len(), 2);
     assert!(v[1].1.contains("发布提醒") && v[1].1.contains("发版说明"));
+    assert!(v[1].1.ends_with(&format!("[查看详情]({PUBLIC}/acme/p/{npid})")), "{}", v[1].1);
 
     // 任务评审：提交、通过、驳回
     clear(&h).await;
@@ -278,6 +281,7 @@ async fn every_event_enqueues() {
     h.req(&w.viewer, "PATCH", &format!("/api/tasks/{}", id("a")), Some(json!({ "status": "in_review", "note": "联调完成" }))).await.ok(200);
     let md = last(outbox(&h).await);
     assert!(md.contains("任务提交评审") && md.contains("联调完成"), "{md}");
+    assert!(md.ends_with(&format!("[查看详情]({PUBLIC}/acme/p/{tp})")), "{md}");
     h.req(&w.owner, "POST", &format!("/api/tasks/{}/review", id("a")), Some(json!({ "decision": "approve" }))).await.ok(200);
     assert!(last(outbox(&h).await).contains("通过"));
     h.req(&w.viewer, "PATCH", &format!("/api/tasks/{}", id("b")), Some(json!({ "status": "in_review" }))).await.ok(200);
@@ -307,7 +311,7 @@ async fn always_title_and_summary() {
     // 群组可见：同样推标题和摘要
     let pid = page(&h, &w.owner, &w.proj, "机密方案", "groups", &[&w.grp]).await;
     let md = outbox(&h).await.pop().unwrap().1;
-    assert!(md.contains("机密方案") && md.contains("一句话摘要") && md.contains(&format!("/pages/{pid}")), "{md}");
+    assert!(md.contains("机密方案") && md.contains("一句话摘要") && md.contains(&format!("/acme/p/{pid}")), "{md}");
     assert!(!md.contains("请登录查看"), "{md}");
     // 已关闭的页面：直接渲染一条页面事件，同样带标题和摘要
     clear(&h).await;
@@ -528,6 +532,7 @@ async fn vote_reminder_once() {
     let v = outbox(&h).await;
     assert_eq!(v.len(), 1);
     assert!(v[0].1.contains("投票即将截止") && v[0].1.contains("午饭投票"), "{}", v[0].1);
+    assert!(v[0].1.ends_with(&format!("[查看详情]({PUBLIC}/acme/p/{v1})")), "{}", v[0].1);
     // 改了截止时间（仍在 2 小时内）按新时间再提醒一次
     let soon2 = (chrono::Utc::now() + chrono::Duration::minutes(100)).to_rfc3339();
     h.req(&w.editor, "PATCH", &format!("/api/pages/{v1}"), Some(json!({ "closes_at": soon2 }))).await.ok(200);
@@ -640,11 +645,12 @@ async fn feishu_card_sign_and_errors() {
     let client = http();
 
     // 入队即渲染成卡片；致命 Bug 标题红色
-    h.req(&w.editor, "POST", &format!("/api/projects/{}/bugs", w.proj), Some(json!({ "title": "支付失败", "severity": "critical" }))).await.ok(201);
+    let bug = h.req(&w.editor, "POST", &format!("/api/projects/{}/bugs", w.proj), Some(json!({ "title": "支付失败", "severity": "critical" }))).await.ok(201);
+    let bug_id = s(&bug["id"]);
     let card: Value = sqlx::query_scalar("SELECT payload->'card' FROM im_outbox").fetch_one(&h.db).await.unwrap();
     assert_eq!(card["header"]["template"], "red", "{card}");
     assert!(card["header"]["title"]["content"].as_str().unwrap().contains("新 Bug BUG-1 致命"), "{card}");
-    assert!(card["elements"][1]["actions"][0]["url"].as_str().unwrap().contains("/bugs/"), "{card}");
+    assert_eq!(card["elements"][1]["actions"][0]["url"], format!("{PUBLIC}/acme/p/{bug_id}"), "{card}");
     clear(&h).await;
 
     // 成功：interactive 卡片 + timestamp（字符串）+ 正确的 sign；用户正文里的 <at> 被转义
@@ -789,4 +795,103 @@ async fn url_fp_unique_across_kinds() {
     h.req(&w.owner, "POST", &format!("/api/projects/{}/im-webhooks", w.proj), Some(json!({ "name": "fs", "kind": "feishu", "url": fs_url(&base, "fs-a"), "events": ["bug"] })))
         .await
         .ok(201);
+}
+
+#[tokio::test]
+async fn all_notification_and_webhook_test_links() {
+    let (base, m) = mock().await;
+    let h = harness(&base).await;
+    let w = world(&h).await;
+
+    // 1) 项目级企业微信 & 飞书测试消息 -> /{org}/{project}；组织级测试消息 -> /{org}
+    let proj_wc = bot(&h, &w.owner, &format!("/api/projects/{}/im-webhooks", w.proj), &base, "pwc", &["mcp", "share_request"]).await;
+    let proj_fs = s(
+        &h.req(
+            &w.owner,
+            "POST",
+            &format!("/api/projects/{}/im-webhooks", w.proj),
+            Some(json!({ "name": "pfs", "kind": "feishu", "url": fs_url(&base, "pfs"), "events": ["mcp", "share_request"] })),
+        )
+        .await
+        .ok(201)["id"],
+    );
+    let org_wc = bot(&h, &w.owner, &format!("/api/orgs/{}/im-webhooks", w.org), &base, "owc", &["mcp"]).await;
+    let org_fs = s(
+        &h.req(
+            &w.owner,
+            "POST",
+            &format!("/api/orgs/{}/im-webhooks", w.org),
+            Some(json!({ "name": "ofs", "kind": "feishu", "url": fs_url(&base, "ofs"), "events": ["mcp"] })),
+        )
+        .await
+        .ok(201)["id"],
+    );
+
+    h.req(&w.owner, "POST", &format!("/api/im-webhooks/{proj_wc}/test"), None).await.ok(200);
+    let hit = m.hits().pop().unwrap();
+    assert!(hit["body"]["markdown"]["content"].as_str().unwrap().ends_with(&format!("[查看详情]({PUBLIC}/acme/p)")), "{hit}");
+
+    h.req(&w.owner, "POST", &format!("/api/im-webhooks/{proj_fs}/test"), None).await.ok(200);
+    let hit = m.hits().pop().unwrap();
+    assert_eq!(hit["body"]["card"]["elements"][1]["actions"][0]["url"], format!("{PUBLIC}/acme/p"), "{hit}");
+
+    h.req(&w.owner, "POST", &format!("/api/im-webhooks/{org_wc}/test"), None).await.ok(200);
+    let hit = m.hits().pop().unwrap();
+    assert!(hit["body"]["markdown"]["content"].as_str().unwrap().ends_with(&format!("[查看详情]({PUBLIC}/acme)")), "{hit}");
+
+    h.req(&w.owner, "POST", &format!("/api/im-webhooks/{org_fs}/test"), None).await.ok(200);
+    let hit = m.hits().pop().unwrap();
+    assert_eq!(hit["body"]["card"]["elements"][1]["actions"][0]["url"], format!("{PUBLIC}/acme"), "{hit}");
+
+    // 2) POST /api/im/notify 不传 link 时默认指向项目主页 /{org}/{project}
+    h.req(
+        &w.editor,
+        "POST",
+        "/api/im/notify",
+        Some(json!({ "project_id": w.proj, "title": "无链接通知", "content": "正文" })),
+    )
+    .await
+    .ok(200);
+    let rows: Vec<(String, Value)> = sqlx::query_as("SELECT w.kind, o.payload FROM im_outbox o JOIN im_webhooks w ON w.id = o.webhook_id ORDER BY o.id")
+        .fetch_all(&h.db)
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 2);
+    for (kind, payload) in &rows {
+        if kind == "wecom" {
+            assert!(payload["md"].as_str().unwrap().ends_with(&format!("[查看详情]({PUBLIC}/acme/p)")), "{payload}");
+        } else {
+            assert_eq!(payload["card"]["elements"][1]["actions"][0]["url"], format!("{PUBLIC}/acme/p"), "{payload}");
+        }
+    }
+
+    // 3) 临时链接邮箱访问申请 -> /{org}/{project}/{page_id}/links
+    clear(&h).await;
+    let pid = page(&h, &w.owner, &w.proj, "合作文档", "project", &[]).await;
+    let sl = h
+        .req(&w.owner, "POST", &format!("/api/pages/{pid}/share-links"), Some(json!({ "expires_in": 3600, "access_mode": "email_request" })))
+        .await
+        .ok(201);
+    let token = s(&sl["url"]).rsplit('/').next().unwrap().to_string();
+    h.req(
+        &C::anon(),
+        "POST",
+        &format!("/api/s/{token}/requests"),
+        Some(json!({ "email": "guest@example.com", "name": "访客", "reason": "审阅" })),
+    )
+    .await
+    .ok(200);
+    let rows: Vec<(String, Value)> = sqlx::query_as("SELECT w.kind, o.payload FROM im_outbox o JOIN im_webhooks w ON w.id = o.webhook_id ORDER BY o.id")
+        .fetch_all(&h.db)
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 2);
+    let want_links = format!("{PUBLIC}/acme/p/{pid}/links");
+    for (kind, payload) in &rows {
+        if kind == "wecom" {
+            assert!(payload["md"].as_str().unwrap().ends_with(&format!("[查看详情]({want_links})")), "{payload}");
+        } else {
+            assert_eq!(payload["card"]["elements"][1]["actions"][0]["url"], want_links, "{payload}");
+        }
+    }
 }

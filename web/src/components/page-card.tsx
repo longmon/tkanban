@@ -4,14 +4,17 @@ import { Check, Sparkles } from "lucide-react";
 import { get } from "../api";
 import { cn } from "@/lib/utils";
 import { Link } from "../router";
+import { pageHref, useOrg, useScope } from "../nav";
 import { picked, specLabels, type SpecLabels } from "../data";
 import { CopyKey, fmtDue, fmtRel, isClosed, PAGE_TYPE_LABEL, TONE_ICON, toneOf, type Tone } from "../ui";
+import { FavoriteButton } from "./favorite-button";
+import { useIsFavorited } from "../lib/favorites-store";
 import { reqAssignees, reqChip, unit, verb } from "../lib/todo";
 import type { Page, PageView, Response } from "../types";
 
 // ---------- 卡片 ----------
 function Chip({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn("ml-auto shrink-0 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium whitespace-nowrap", className)}>{children}</span>;
+  return <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium whitespace-nowrap", className)}>{children}</span>;
 }
 
 export interface CardProps {
@@ -49,6 +52,10 @@ export function Card({
   const v = tone === "vote" ? "投" : "填";
   const ts = p.task_stats;
   const rq = p.story;
+  const favorited = useIsFavorited(p.id);
+  const orgSlug = useOrg()?.slug;
+  const { project: scopedProject, projects } = useScope();
+  const projectSlug = projects.find((x) => x.id === p.project_id)?.slug ?? scopedProject?.slug;
   const chip = p.closed_at ? <Chip className="bg-secondary/80 text-muted-foreground">已关闭</Chip>
     : rq ? <Chip className={todo ? "bg-coral-soft text-coral-ink" : rq.status === "done" ? "bg-mint-soft text-mint-ink" : "bg-secondary/80 text-muted-foreground"}>{reqChip(p)}</Chip>
     : ts ? (ts.my_review ? <Chip className="bg-coral-soft text-coral-ink">待你评审 {ts.my_review} 项</Chip>
@@ -102,7 +109,22 @@ export function Card({
           <span className="truncate text-[12.5px] font-medium text-tone-ink">{PAGE_TYPE_LABEL[p.page_type]}</span>
           {project && <span className="truncate text-[12px] text-faint">· {project}</span>}
         </div>
-        {chip}
+        {(chip || !selectable) && (
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            {chip}
+            {!selectable && (
+              <FavoriteButton
+                pageId={p.id}
+                size="sm"
+                className={
+                  favorited
+                    ? "opacity-100"
+                    : "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 focus-visible:opacity-100"
+                }
+              />
+            )}
+          </div>
+        )}
       </div>
 
       <h3 className={cn("font-semibold tracking-[-0.01em] text-foreground", featured ? "text-[19px] sm:text-[21px] leading-[1.35]" : "text-[16px] leading-[1.42]")}>
@@ -110,7 +132,7 @@ export function Card({
           <span className="tile-title line-clamp-2 w-fit max-w-full">{p.title}</span>
         ) : (
           <Link
-            to={`/pages/${p.id}`}
+            to={pageHref(p.org_slug ?? orgSlug, p.project_slug ?? projectSlug, p.id)}
             data-vt={p.id}
             viewTransition
             className={cn(

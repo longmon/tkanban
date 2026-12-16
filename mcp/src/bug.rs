@@ -357,7 +357,7 @@ impl Kanban {
                 self.api(&s, Method::PATCH, &format!("/api/bugs/{id}"), &[], Some(json!({ "description": description + &imgs })), None).await?
             };
         }
-        Ok(pretty(&s.mark(json!({ "server": s.name, "id": d["id"], "key": d["key"], "title": d["title"], "severity": d["severity"], "status": d["status"],
+        Ok(pretty(&s.mark(json!({ "server": s.name, "id": d["id"], "key": d["key"], "url": d["url"], "title": d["title"], "severity": d["severity"], "status": d["status"],
             "env": d["env"], "files": d["files"], "next_step": "把编号告诉用户；后续补充用 comment_bug，修复后 update_bug(status=fixed)。" }))))
     }
 
@@ -379,7 +379,7 @@ impl Kanban {
         if let Some(st) = a.status {
             d = self.api(&s, Method::POST, &format!("/api/bugs/{id}/status"), &[], Some(json!({ "status": st, "note": a.note })), None).await?;
         }
-        Ok(pretty(&json!({ "server": s.name, "id": d["id"], "key": d["key"], "title": d["title"], "severity": d["severity"], "status": d["status"], "assignees": d["assignees"] })))
+        Ok(pretty(&json!({ "server": s.name, "id": d["id"], "key": d["key"], "url": d["url"], "title": d["title"], "severity": d["severity"], "status": d["status"], "assignees": d["assignees"] })))
     }
 
     pub async fn bug_comment(&self, a: CommentBugArgs) -> R<String> {

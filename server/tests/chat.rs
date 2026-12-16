@@ -347,3 +347,70 @@ async fn update_uses_stored_secret_for_probe() {
     assert_eq!(h.req(&owner, "PATCH", &format!("/api/chat-bots/{id}"), Some(json!({ "app_id": "n4b-2" }))).await.status, 400);
     h.req(&owner, "PATCH", &format!("/api/chat-bots/{id}"), Some(json!({ "enabled": false }))).await.ok(200);
 }
+
+#[tokio::test]
+async fn tools_emit_canonical_urls() {
+    let h = H::new().await;
+    let owner = register(&h, "urls@chat.test").await;
+    let org = create_org(&h, &owner, "acme").await;
+    let proj = create_project(&h, &owner, &org, "web").await;
+
+    let story = h
+        .req(
+            &owner,
+            "POST",
+            "/api/pages",
+            Some(json!({ "project_id": proj, "title": "支持扫码登录", "kind": "openui", "page_type": "requirement", "visibility": "project", "story": {} })),
+        )
+        .await
+        .ok(201);
+    let sid = s(&story["id"]);
+
+    let bug = h
+        .req(&owner, "POST", &format!("/api/projects/{proj}/bugs"), Some(json!({ "title": "白屏 Bug", "description": "复现路径" })))
+        .await
+        .ok(201);
+    let bid = s(&bug["id"]);
+
+    let proj_kb = h
+        .req(&owner, "POST", "/api/kb", Some(json!({ "title": "项目手册", "content": "项目规则", "project_id": proj })))
+        .await
+        .ok(201);
+    let pk_id = s(&proj_kb["id"]);
+    let org_kb = h
+        .req(&owner, "POST", "/api/kb", Some(json!({ "title": "组织手册", "content": "组织规则", "org_id": org })))
+        .await
+        .ok(201);
+    let ok_id = s(&org_kb["id"]);
+
+    let engine = Engine::new(h.st.clone());
+    let (uid, oid, bot) = (Uuid::parse_str(&owner.user_id).unwrap(), Uuid::parse_str(&org).unwrap(), Uuid::now_v7());
+    let caller = chat_caller(uid, oid, bot);
+    let t = engine.tools(&caller, oid, false);
+
+    let Ok(Outcome::Data(stories_s)) = t.run("list_stories", &json!({ "project": "web" })).await else { panic!() };
+    let stories: Value = serde_json::from_str(&stories_s).unwrap();
+    assert_eq!(stories["stories"][0]["url"], format!("{PUBLIC}/acme/web/{sid}"));
+
+    let Ok(Outcome::Data(story_d)) = t.run("get_story", &json!({ "code": "STORY-1" })).await else { panic!() };
+    let sd: Value = serde_json::from_str(&story_d).unwrap();
+    assert_eq!(sd["url"], format!("{PUBLIC}/acme/web/{sid}"));
+
+    let Ok(Outcome::Data(bugs_s)) = t.run("list_bugs", &json!({ "project": "web" })).await else { panic!() };
+    let bugs: Value = serde_json::from_str(&bugs_s).unwrap();
+    assert_eq!(bugs["bugs"][0]["url"], format!("{PUBLIC}/acme/web/{bid}"));
+
+    let Ok(Outcome::Data(bug_d)) = t.run("get_bug", &json!({ "code": "BUG-1" })).await else { panic!() };
+    let bd: Value = serde_json::from_str(&bug_d).unwrap();
+    assert_eq!(bd["url"], format!("{PUBLIC}/acme/web/{bid}"));
+
+    let Ok(Outcome::Data(kb_s)) = t.run("search_knowledge", &json!({ "q": "手册" })).await else { panic!() };
+    let kbs: Value = serde_json::from_str(&kb_s).unwrap();
+    let items = kbs["entries"].as_array().unwrap();
+    assert_eq!(items.iter().find(|x| x["title"] == "项目手册").unwrap()["url"], format!("{PUBLIC}/acme/web/kb/{pk_id}"));
+    assert_eq!(items.iter().find(|x| x["title"] == "组织手册").unwrap()["url"], format!("{PUBLIC}/acme/kb/{ok_id}"));
+
+    let Ok(Outcome::Confirm(action, _)) = t.run("create_bug", &json!({ "project": "web", "title": "新缺陷", "description": "详情" })).await else { panic!() };
+    let exec_msg = t.execute(&action).await.unwrap();
+    assert!(exec_msg.starts_with("已创建 BUG-2：") && exec_msg.contains(&format!("{PUBLIC}/acme/web/")), "{exec_msg}");
+}

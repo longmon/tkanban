@@ -76,10 +76,11 @@ async fn live_smoke() {
     })).await);
     assert_eq!((pub1["version"].as_i64(), pub1["visibility"].as_str()), (Some(1), Some("project")));
     let id = pub1["id"].as_str().unwrap().to_string();
-    assert_eq!(pub1["url"], format!("{base}/pages/{id}"));
+    assert_eq!(pub1["url"], format!("{base}/{slug}/{id}"));
 
     // 4. 临时链接
     let link = ok_json(call(&c, "create_share_link", json!({ "page_id": id, "expires_in": 3600, "max_uses": 10, "label": "群发" })).await);
+    assert!(link["url"].as_str().unwrap().starts_with(&format!("{base}/s/")), "{link}");
     let share_token = link["url"].as_str().unwrap().rsplit('/').next().unwrap().to_string();
     assert_eq!(link["has_password"], false);
 
@@ -195,6 +196,7 @@ async fn live_smoke() {
             "body": "## 背景\n支持按金额部分退款", "assignees": [bob], "summary": "退款需求" })).await);
         let code = r["code"].as_str().unwrap().to_string();
         assert!(code.starts_with("STORY-"), "{r}");
+        assert_eq!(r["url"], format!("{base}/{slug}/{}", r["id"].as_str().unwrap()));
         ok_json(call(&c, "add_story_doc", json!({ "story": code, "project": slug, "title": "接口草案", "body": "- POST /refunds" })).await);
         let tmp = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target").join(format!("tkanban-live-{}.pdf", std::process::id()));
         std::fs::write(&tmp, b"%PDF-1.4\n%%EOF").unwrap();
@@ -308,6 +310,7 @@ async fn live_smoke() {
         std::fs::remove_file(&png).unwrap();
         let key = r["key"].as_str().unwrap().to_string();
         assert!(key.starts_with("BUG-") && r["env"]["commit_hash"].is_string() && r["files"].as_array().unwrap().len() == 1, "{r}");
+        assert_eq!(r["url"], format!("{base}/{slug}/{}", r["id"].as_str().unwrap()));
         let (e, t) = call(&c, "list_bugs", json!({ "project": slug, "status": "open" })).await;
         assert!(!e && t.contains(&key), "{t}");
         ok_json(call(&c, "comment_bug", json!({ "bug": key, "project": slug, "body": "已复现" })).await);
@@ -317,6 +320,7 @@ async fn live_smoke() {
         assert!(d["description"].as_str().unwrap().contains("?inline=1)"), "{d}");
         let u = ok_json(call(&c, "update_bug", json!({ "bug": d["id"], "status": "fixed", "note": "修复" })).await);
         assert_eq!(u["status"], "fixed");
+        assert_eq!(u["url"], format!("{base}/{slug}/{}", d["id"].as_str().unwrap()));
         // 15. 同一 Bug 两条路径同一数据；只复用脚本提供的账号与项目。
         let (e, t) = call(&c, "get_story", json!({"story":key,"project":slug})).await;
         assert!(!e, "{t}");

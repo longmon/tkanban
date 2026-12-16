@@ -6,7 +6,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "
 import {
   BookOpenText, Building2, ChartColumn, Check, ChevronDown, CirclePlus, Download, FilePlus,
   FileText, FolderKanban, Home, KeyRound, LayoutGrid, LogOut, Menu, MessageSquareText, Moon,
-  PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, ShieldCheck, Sun, UserPlus, UserRound,
+  PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, ShieldCheck, Star, Sun, UserPlus, UserRound,
   Users, X,
 } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
@@ -21,14 +21,17 @@ import { cn } from "@/lib/utils";
 import { get, post, qs } from "./api";
 import { BrandMark } from "./components/brand-logo";
 import { feedPath, useFeed } from "./lib/feed-store";
+import { ensureFavoritesLoaded, resetFavorites, useFavoritesCount } from "./lib/favorites-store";
 import { useSummary } from "./lib/summary";
 import {
-  DOC_SUBCATEGORIES, getRememberedProject, KB_PATH, MODULES, moduleHref, rememberProject, STATS_PATH,
-  useModule, useOrg, useScope, useStay, type DocKind, type ModuleKey,
+  bugNewHref, DOC_SUBCATEGORIES, FAVORITES_PATH, getRememberedProject, KB_PATH, kbHref, kbNewHref, MODULES,
+  moduleHref, orgHref, orgManageHref, pageHref, parseRouteScope, projectHref, rememberProject, STATS_PATH,
+  storyNewHref, useModule, useOrg, useScope, useStay, type DocKind, type ModuleKey, type ParsedRouteScope,
+  type RouteSection,
 } from "./nav";
 import { isAdmin, NewProjectDialog } from "./pages/org";
 import { AgentOnboarding, TKANBAN_REPO } from "./pages/settings";
-import { Link, navigate, setQuery, useLocation, useQuery } from "./router";
+import { Link, navigate, useLocation, useQuery } from "./router";
 import { loginName, type MyProject, type Page, type Paged } from "./types";
 import {
   AuthCard, FormDialog, Loading, REDUCED, ROLE_LABEL, resetMyProjects, setCurrentOrg, toast, toneOf,
@@ -36,9 +39,9 @@ import {
 } from "./ui";
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
-const CORE_PROJECT_PATHS = new Set(["/board", "/stories", "/bugs", "/kb"]);
 const KNOWN_TONES = new Set(["report", "arch", "flow", "book", "api", "vote", "form", "task", "aikb"]);
 const ISLAND_COLLAPSED_KEY = "tk:island-collapsed";
+const ENTITY_SECTIONS = new Set<RouteSection>(["page", "page_results", "page_links", "story_edit", "bug_edit", "kb_detail"]);
 
 function readIslandCollapsed(): boolean {
   try {
@@ -72,16 +75,22 @@ function useEffectiveProject() {
   return { org, project, projects, slug, status, activeProj, effectiveProject };
 }
 
-/** 切换项目时的目标路由：在工作区大厅或工作区管理页时直达该项目文档墙，否则留在当前模块/文档小类 */
+/** 切换项目时的目标路由：在工作区大厅、工作区管理、群组或收藏/全局页时直达该项目文档墙，否则留在当前模块/文档小类 */
 function projectSwitchHref(
-  path: string,
+  route: ParsedRouteScope,
   currentProject: MyProject | undefined,
   target: MyProject,
-  org: ReturnType<typeof useOrg>,
   stay: [string, string],
 ) {
-  const inLobbyOrOrg = (path === "/" && !currentProject) || path.startsWith("/o/");
-  return inLobbyOrOrg ? moduleHref("/board", target, "", org) : moduleHref(stay[0], target, stay[1], org);
+  const inLobbyOrOrg =
+    route.section === "lobby" ||
+    route.section === "manage" ||
+    route.section === "group" ||
+    route.section === "favorites" ||
+    route.section === "orgs" ||
+    route.section === "system" ||
+    (route.section === "root" && !currentProject);
+  return inLobbyOrOrg ? moduleHref("/board", target, "", target.org) : moduleHref(stay[0], target, stay[1], target.org);
 }
 
 /** 发布项目文档（MCP 接入）弹窗 */
@@ -93,10 +102,10 @@ function PublishDocDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** 解析当前激活的文档小类（仅在 /board 路径生效） */
-function useActiveDocKind(path: string): DocKind | null {
+/** 解析当前激活的文档小类（仅在文档列表页生效） */
+function useActiveDocKind(section: RouteSection): DocKind | null {
   const qKind = useQuery("kind");
-  if (path !== "/board") return null;
+  if (section !== "board") return null;
   if (qKind && DOC_SUBCATEGORIES.some((s) => s.kind === qKind)) return qKind as DocKind;
   return "all";
 }
@@ -112,11 +121,12 @@ export function useShellActions() {
     toggleTheme: () => theme.setMode(theme.mode === "dark" ? "light" : "dark"),
     dark: theme.mode === "dark",
     // 在项目上下文时邀请进项目（成员与权限 Tab），否则邀请进当前工作区
-    invite: () => navigate(targetProject && org ? moduleHref("/", targetProject, "tab=members", org) : org ? `/o/${encodeURIComponent(org.slug)}?tab=invites` : "/orgs"),
-    orgSettings: () => navigate(org ? `/o/${encodeURIComponent(org.slug)}?tab=settings` : "/orgs"),
+    invite: () => navigate(targetProject && org ? projectHref(org.slug, targetProject.slug, "tab=members") : org ? orgManageHref(org.slug, "invites") : "/orgs"),
+    orgSettings: () => navigate(org ? orgManageHref(org.slug, "settings") : "/orgs"),
     logout: async () => {
       await post("/auth/logout").catch(() => {});
       resetMyProjects();
+      resetFavorites();
       setMe(null);
       navigate("/login");
     },
@@ -132,12 +142,9 @@ function useNewItemActions() {
   const cur = (project && (!org || project.org.id === org.id) ? project : undefined)
     ?? orgProjects.find((p) => p.id === activeId);
   const defaultStoryProj = cur?.can_publish ? cur : orgProjects.find((p) => p.can_publish);
-  const storyHref = defaultStoryProj
-    ? `/stories/new${qs({ org: org?.slug, project: defaultStoryProj.id })}`
-    : `/stories/new${qs({ org: org?.slug })}`;
-  const bugHref = cur
-    ? `/projects/${cur.id}/bugs/new`
-    : `/bugs/new${qs({ org: org?.slug })}`;
+  const defaultBugProj = cur ?? getRememberedProject(org?.id, orgProjects);
+  const storyHref = storyNewHref(defaultStoryProj?.org.slug ?? org?.slug, defaultStoryProj?.slug);
+  const bugHref = bugNewHref(defaultBugProj?.org.slug ?? org?.slug, defaultBugProj?.slug);
 
   const ensureHasProject = () => {
     if (mine.data && orgProjects.length === 0) {
@@ -197,8 +204,9 @@ export function CommandBar({ open, setOpen }: { open: boolean; setOpen: (v: bool
             <CommandGroup heading="页面">
               {pages.map((p) => {
                 const pr = projName(p.project_id);
+                const targetHref = pageHref(p.org_slug ?? org?.slug, p.project_slug ?? pr?.slug, p.id);
                 return (
-                  <CommandItem key={p.id} value={`page:${p.id}`} keywords={[p.title]} onSelect={run(() => navigate(`/pages/${p.id}`))}>
+                  <CommandItem key={p.id} value={`page:${p.id}`} keywords={[p.title]} onSelect={run(() => navigate(targetHref))}>
                     <FileText />
                     <span className="truncate">{p.title}</span>
                     {pr && <CommandShortcut className="truncate">{pr.name}</CommandShortcut>}
@@ -210,7 +218,7 @@ export function CommandBar({ open, setOpen }: { open: boolean; setOpen: (v: bool
           {!!orgProjects.length && (
             <CommandGroup heading="项目">
               {orgProjects.map((p) => (
-                <CommandItem key={p.id} value={`project:${p.id}`} keywords={[p.name, p.slug, p.org.name]} onSelect={run(() => (setCurrentOrg(p.org.id), navigate(moduleHref("/board", p, "", org))))}>
+                <CommandItem key={p.id} value={`project:${p.id}`} keywords={[p.name, p.slug, p.org.name]} onSelect={run(() => (setCurrentOrg(p.org.id), navigate(moduleHref("/board", p, "", p.org))))}>
                   <FolderKanban />
                   <span className="truncate">{p.name}</span>
                   <CommandShortcut className="truncate">{p.org.name}</CommandShortcut>
@@ -221,9 +229,15 @@ export function CommandBar({ open, setOpen }: { open: boolean; setOpen: (v: bool
           <CommandGroup heading="知识与文档直达">
             <CommandItem
               keywords={["工作区", "项目大厅", "首页", "workspace", "lobby"]}
-              onSelect={run(() => navigate(org ? `/?org=${encodeURIComponent(org.slug)}` : "/"))}
+              onSelect={run(() => navigate(org ? orgHref(org.slug) : "/"))}
             >
               <Home />工作区项目大厅
+            </CommandItem>
+            <CommandItem
+              keywords={["收藏", "我的收藏", "星标", "favorites", "star"]}
+              onSelect={run(() => navigate(moduleHref(FAVORITES_PATH, effectiveProject, "", org)))}
+            >
+              <Star />我的收藏
             </CommandItem>
             <CommandItem
               keywords={["知识库", "知识", "经验", "大白话", "kb", "ai"]}
@@ -376,6 +390,9 @@ function useProjectCounts(orgId: string | undefined, projectId: string | undefin
 function OrgSwitcher({ collapsed }: { collapsed?: boolean }) {
   const { me } = useSession();
   const act = useShellActions();
+  const loc = useLocation();
+  const [pathname, search = ""] = loc.split("?");
+  const inManage = parseRouteScope(pathname, search).section === "manage";
   const orgs = me?.orgs ?? [];
   const o = act.org;
 
@@ -428,7 +445,7 @@ function OrgSwitcher({ collapsed }: { collapsed?: boolean }) {
       ) : (
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
           <Link
-            to={o ? `/?org=${encodeURIComponent(o.slug)}` : "/"}
+            to={o ? orgHref(o.slug) : "/"}
             aria-label="Team Kanban 首页"
             className="shrink-0 rounded-[9px] outline-none transition-transform hover:scale-[1.04] focus-visible:ring-[3px] focus-visible:ring-ring/80"
           >
@@ -449,13 +466,18 @@ function OrgSwitcher({ collapsed }: { collapsed?: boolean }) {
       <DropdownMenuContent align="start" side={collapsed ? "right" : "bottom"} className="w-56">
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">切换工作区</DropdownMenuLabel>
         {orgs.map((x) => (
-          <DropdownMenuItem key={x.id} onSelect={() => (setCurrentOrg(x.id), navigate(`/?org=${encodeURIComponent(x.slug)}`))}>
+          <DropdownMenuItem key={x.id} onSelect={() => (setCurrentOrg(x.id), navigate(orgHref(x.slug)))}>
             <Building2 /><span className="flex-1 truncate">{x.name}</span>
             {x.id === o?.id && <Check className="text-primary" />}
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
-        {o && <DropdownMenuItem onSelect={() => navigate(`/o/${encodeURIComponent(o.slug)}`)}><Settings />管理工作区</DropdownMenuItem>}
+        {o && (
+          <DropdownMenuItem onSelect={() => navigate(orgManageHref(o.slug))}>
+            <Settings /><span className="flex-1">管理工作区</span>
+            {inManage && <Check className="text-primary" />}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={() => navigate("/orgs")}><FolderKanban />全部工作区 / 新建</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -468,7 +490,8 @@ function ProjectContextCard({
   project,
   projects,
   effectiveProject,
-  path,
+  route,
+  tabParam,
   collapsed,
   onCreateProject,
 }: {
@@ -476,12 +499,14 @@ function ProjectContextCard({
   project: MyProject | undefined;
   projects: MyProject[];
   effectiveProject: MyProject | undefined;
-  path: string;
+  route: ParsedRouteScope;
+  tabParam: string | null;
   collapsed?: boolean;
   onCreateProject: () => void;
 }) {
   const stay = useStay();
-  const inWorkspaceLobby = path === "/" && !project;
+  const inWorkspaceLobby = route.section === "lobby" || (route.section === "root" && !project);
+  const inOrgMembers = route.section === "manage" && tabParam === "members";
   const effIdx = effectiveProject ? projects.findIndex((p) => p.id === effectiveProject.id) : -1;
 
   if (projects.length === 0) {
@@ -530,7 +555,7 @@ function ProjectContextCard({
       {projects.map((p, i) => (
         <DropdownMenuItem
           key={p.id}
-          onSelect={() => navigate(projectSwitchHref(path, project, p, org, stay))}
+          onSelect={() => navigate(projectSwitchHref(route, project, p, stay))}
         >
           <i aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: DOT(i) }} />
           <span className="flex-1 truncate">{p.name}</span>
@@ -539,14 +564,15 @@ function ProjectContextCard({
         </DropdownMenuItem>
       ))}
       <DropdownMenuSeparator />
-      <DropdownMenuItem onSelect={() => navigate(`/?org=${encodeURIComponent(org.slug)}`)}>
+      <DropdownMenuItem onSelect={() => navigate(orgHref(org.slug))}>
         <Home className="size-4" />
         <span className="flex-1">工作区项目大厅</span>
         {inWorkspaceLobby && <Check className="size-4 shrink-0 text-primary" />}
       </DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => navigate(`/o/${encodeURIComponent(org.slug)}?tab=members`)}>
+      <DropdownMenuItem onSelect={() => navigate(orgManageHref(org.slug, "members"))}>
         <Users className="size-4" />
-        <span>工作区成员与权限</span>
+        <span className="flex-1">工作区成员与权限</span>
+        {inOrgMembers && <Check className="size-4 shrink-0 text-primary" />}
       </DropdownMenuItem>
       {isAdmin(org) && (
         <>
@@ -622,7 +648,7 @@ function ProjectContextCard({
         <Tooltip>
           <TooltipTrigger asChild>
             <Link
-              to={`/?org=${encodeURIComponent(org.slug)}`}
+              to={orgHref(org.slug)}
               aria-label="工作区项目大厅"
               className="grid size-7 shrink-0 place-items-center rounded-full text-faint outline-none transition-colors hover:bg-card/90 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/80"
             >
@@ -651,13 +677,14 @@ function SideNav({
   const { me } = useSession();
   const mod = useModule();
   const loc = useLocation();
-  const path = loc.split("?")[0].replace(/\/+$/, "") || "/";
+  const [pathname, search = ""] = loc.split("?");
+  const route = parseRouteScope(pathname, search);
   const tabParam = useQuery("tab");
   const { org, project, projects, effectiveProject } = useEffectiveProject();
   const counts = useProjectCounts(org?.id, effectiveProject?.id);
   const feed = useFeed(org && effectiveProject ? feedPath({ orgId: org.id, projectId: effectiveProject.id, board: true }) : null);
-  const activeKind = useActiveDocKind(path);
-  const isKbActive = path === KB_PATH || path.startsWith(`${KB_PATH}/`);
+  const activeKind = useActiveDocKind(route.section);
+  const isKbActive = route.section === "kb" || route.section === "kb_new" || route.section === "kb_detail";
   const isDocsPillar = mod === 1 && !isKbActive;
   const [docsExpanded, setDocsExpanded] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -684,19 +711,24 @@ function SideNav({
   const showClosed = !!closedSubcat && ((docCounts.closed ?? 0) > 0 || activeKind === "closed");
   const renderedSubcats = showClosed && closedSubcat ? [...openSubcats, closedSubcat] : openSubcats;
 
-  const inProjectOverview = path === "/" && !!project && tabParam !== "members" && tabParam !== "settings";
-  const inProjectMembers = path === "/" && !!project && tabParam === "members";
-  const inStats = path === STATS_PATH;
+  const inProjectScope = route.section === "project" || (route.section === "root" && !!project);
+  const inProjectOverview = inProjectScope && tabParam !== "members" && tabParam !== "settings";
+  const inProjectMembers = inProjectScope && tabParam === "members";
+  const inStats = route.section === "stats";
+  const isFavorites = route.section === "favorites";
+  const favCount = useFavoritesCount();
 
   const groupId = inDrawer ? "studio-island-drawer" : "studio-island-nav";
   const pillId = inDrawer ? "island-active-pill-drawer" : "island-active-pill";
   const subcatVisibleAndActive = !collapsed && docsExpanded && (activeKind !== null || isKbActive);
   const docsPillarHasPill = (isDocsPillar || isKbActive) && !subcatVisibleAndActive;
 
-  const overviewHref = effectiveProject ? moduleHref("/", effectiveProject, "", org) : moduleHref("/", null, "", org);
+  const overviewHref = effectiveProject
+    ? projectHref(effectiveProject.org.slug, effectiveProject.slug)
+    : org ? orgHref(org.slug) : "/";
   const membersHref = effectiveProject
-    ? moduleHref("/", effectiveProject, "tab=members", org)
-    : org ? `/o/${encodeURIComponent(org.slug)}?tab=members` : "/orgs";
+    ? projectHref(effectiveProject.org.slug, effectiveProject.slug, "tab=members")
+    : org ? orgManageHref(org.slug, "members") : "/orgs";
   const statsHref = moduleHref(STATS_PATH, effectiveProject, "", org);
   const footItems = [
     {
@@ -803,7 +835,8 @@ function SideNav({
             project={project}
             projects={projects}
             effectiveProject={effectiveProject}
-            path={path}
+            route={route}
+            tabParam={tabParam}
             collapsed={collapsed}
             onCreateProject={() => setCreating(true)}
           />
@@ -1016,6 +1049,79 @@ function SideNav({
                 </>
               )}
             </div>
+
+            {/* 个人收藏夹入口（与三大业务支柱轻微分隔） */}
+            <div className={cn("flex flex-col border-t border-border/50", collapsed ? "mt-2 items-center pt-2" : "mt-2.5 pt-2.5")}>
+              {collapsed ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Link
+                      to={moduleHref(FAVORITES_PATH, effectiveProject, "", org)}
+                      aria-label="我的收藏"
+                      aria-current={isFavorites ? "page" : undefined}
+                      className={cn(
+                        "relative z-0 grid size-10 place-items-center rounded-[12px] outline-none transition-colors hover:bg-card/55 focus-visible:ring-[3px] focus-visible:ring-ring/80",
+                        isFavorites ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {isFavorites && <ActiveNavPill layoutId={pillId} />}
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "clay-tile grid size-[22px] place-items-center rounded-[7px] transition-colors",
+                          isFavorites
+                            ? "bg-amber-400/20 text-amber-500 dark:bg-amber-400/22 dark:text-amber-400"
+                            : "bg-amber-400/12 text-amber-600 dark:bg-amber-400/15 dark:text-amber-400",
+                        )}
+                      >
+                        <Star className={cn("size-3.5", isFavorites && "fill-amber-400")} />
+                      </span>
+                      {favCount > 0 && (
+                        <span
+                          data-testid="favorites-count"
+                          className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-secondary px-1 text-[10px] font-semibold leading-none text-muted-foreground ring-2 ring-[var(--sidebar)] tabular-nums"
+                        >
+                          {favCount > 99 ? "99+" : favCount}
+                        </span>
+                      )}
+                    </Link>
+                  </TooltipTrigger>
+                  <TooltipContent side="right">
+                    我的收藏{favCount > 0 ? ` (${favCount})` : ""}
+                  </TooltipContent>
+                </Tooltip>
+              ) : (
+                <Link
+                  to={moduleHref(FAVORITES_PATH, effectiveProject, "", org)}
+                  aria-current={isFavorites ? "page" : undefined}
+                  className={cn(
+                    "relative z-0 flex min-w-0 items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-[13.5px] font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/80",
+                    isFavorites
+                      ? "font-semibold text-primary"
+                      : "text-muted-foreground hover:bg-card/55 hover:text-foreground",
+                  )}
+                >
+                  {isFavorites && <ActiveNavPill layoutId={pillId} />}
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "clay-tile grid size-[22px] shrink-0 place-items-center rounded-[7px] transition-colors",
+                      isFavorites
+                        ? "bg-amber-400/20 text-amber-500 dark:bg-amber-400/22 dark:text-amber-400"
+                        : "bg-amber-400/12 text-amber-600 dark:bg-amber-400/15 dark:text-amber-400",
+                    )}
+                  >
+                    <Star className={cn("size-3.5", isFavorites && "fill-amber-400")} />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">我的收藏</span>
+                  {favCount > 0 && (
+                    <span data-testid="favorites-count">
+                      <Badge n={favCount} />
+                    </span>
+                  )}
+                </Link>
+              )}
+            </div>
           </nav>
         </LayoutGroup>
       </div>
@@ -1094,10 +1200,11 @@ function ViaOrg() {
 /** 移动端顶栏项目切换胶囊 */
 function ScopeChip({ compact }: { compact?: boolean }) {
   const { org, project, projects, effectiveProject } = useEffectiveProject();
-  const path = useLocation().split("?")[0].replace(/\/+$/, "") || "/";
+  const [pathname, search = ""] = useLocation().split("?");
+  const route = parseRouteScope(pathname, search);
   const stay = useStay();
   if (!projects.length) return null;
-  const inWorkspaceLobby = path === "/" && !project;
+  const inWorkspaceLobby = route.section === "lobby" || (route.section === "root" && !project);
   const shownProject = inWorkspaceLobby ? undefined : effectiveProject;
   const idx = shownProject ? projects.findIndex((p) => p.id === shownProject.id) : -1;
 
@@ -1122,7 +1229,7 @@ function ScopeChip({ compact }: { compact?: boolean }) {
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-60">
-        <DropdownMenuItem onSelect={() => navigate(org ? `/?org=${encodeURIComponent(org.slug)}` : "/")}>
+        <DropdownMenuItem onSelect={() => navigate(org ? orgHref(org.slug) : "/")}>
           <Home className="size-4" />
           <span className="flex-1">工作区项目大厅</span>
           {inWorkspaceLobby && <Check className="text-primary" />}
@@ -1132,7 +1239,7 @@ function ScopeChip({ compact }: { compact?: boolean }) {
         {projects.map((p, j) => (
           <DropdownMenuItem
             key={p.id}
-            onSelect={() => navigate(projectSwitchHref(path, project, p, org, stay))}
+            onSelect={() => navigate(projectSwitchHref(route, project, p, stay))}
           >
             <i aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: DOT(j) }} />
             <span className="flex-1 truncate">{p.name}</span>
@@ -1409,7 +1516,8 @@ function GuestHeader() {
   const theme = useTheme();
   const dark = theme.mode === "dark";
   const toggleTheme = () => theme.setMode(dark ? "light" : "dark");
-  const path = useLocation().split("?")[0];
+  const loc = useLocation();
+  const path = loc.split("?")[0];
   return (
     <header className="border-b border-border/60 bg-card/80 backdrop-blur-xl">
       <div className="mx-auto flex h-[54px] w-full max-w-[1440px] items-center gap-3 px-5 sm:px-8 lg:px-12">
@@ -1424,18 +1532,23 @@ function GuestHeader() {
           <TooltipContent>{dark ? "切换到亮色" : "切换到暗色"}</TooltipContent>
         </Tooltip>
         {!/^\/(login|register|forgot-password|reset-password)/.test(path) && (
-          <Button size="sm" variant="outline" asChild><Link to={"/login?next=" + encodeURIComponent(path)}>登录</Link></Button>
+          <Button size="sm" variant="outline" asChild><Link to={"/login?next=" + encodeURIComponent(loc)}>登录</Link></Button>
         )}
       </div>
     </header>
   );
 }
 
-/** 地址里的 ?org= / ?project= 定位不到时不渲染页面：无权访问 / 选工作区 / 项目不存在 */
+/** 地址里的工作区/项目路径（或旧 ?org= / ?project=）定位不到时不渲染页面：无权访问 / 选工作区 / 项目不存在 */
 function ScopeGate({ children }: { children: ReactNode }) {
   const { status, candidates, slug } = useScope();
   const org = useOrg();
-  const path = useLocation().split("?")[0];
+  const [pathname, search = ""] = useLocation().split("?");
+  const route = parseRouteScope(pathname, search);
+
+  // 实体 UUID 详情/编辑/结果/链接页：允许透传以便改名、跨区转移自愈及公开页查看
+  if (ENTITY_SECTIONS.has(route.section)) return <>{children}</>;
+
   if (status === "ok") return <>{children}</>;
   if (status === "loading") return <Loading />;
   if (status === "forbidden")
@@ -1445,16 +1558,36 @@ function ScopeGate({ children }: { children: ReactNode }) {
       <AuthCard title="选择工作区" desc={`你所在的多个工作区都有项目「${slug}」，要看哪一个？`}>
         <div className="grid gap-2">
           {candidates.map((p) => (
-            <Button key={p.id} variant="outline" className="justify-start" onClick={() => setQuery("org", p.org.slug)}>
+            <Button
+              key={p.id}
+              variant="outline"
+              className="justify-start"
+              onClick={() => {
+                const sp = new URLSearchParams(search);
+                sp.delete("org");
+                sp.delete("project");
+                const extra = sp.toString();
+                if (route.section === "story_new") navigate(storyNewHref(p.org.slug, p.slug, extra), true);
+                else if (route.section === "bug_new") navigate(bugNewHref(p.org.slug, p.slug, extra), true);
+                else if (route.section === "kb_new") navigate(`${kbNewHref(p.org.slug, p.slug)}${extra ? `?${extra}` : ""}`, true);
+                else if (route.section === "board" || route.section === "stories" || route.section === "bugs" || route.section === "stats" || route.section === "kb") {
+                  navigate(moduleHref(`/${route.section}`, p, extra, p.org), true);
+                } else {
+                  navigate(projectHref(p.org.slug, p.slug, extra), true);
+                }
+              }}
+            >
               <Building2 />{p.org.name} / {p.name}
             </Button>
           ))}
         </div>
       </AuthCard>
     );
+  // /:org/:project 允许 ProjectPage 回退调 /orgs/{id}/projects 二次确认并展示专属错误提示
+  if (route.section === "project" && org) return <>{children}</>;
   return (
     <AuthCard title="项目不存在或你没有权限" desc={`没有找到项目「${slug}」，链接可能已失效，或者你还不是它的成员。`}>
-      <p className="text-sm"><Link className="link" to={moduleHref(path, null, "", org)}>返回工作区视图</Link></p>
+      <p className="text-sm"><Link className="link" to={org ? orgHref(org.slug) : "/"}>返回工作区大厅</Link></p>
     </AuthCard>
   );
 }
@@ -1462,12 +1595,13 @@ function ScopeGate({ children }: { children: ReactNode }) {
 /** 已登录态外壳：悬浮磨砂工作室侧岛 + 无顶栏通顶呼吸舞台 + 移动端悬浮胶囊 */
 function AuthedShell({ banner, children }: { banner?: ReactNode; children: ReactNode }) {
   const { me } = useSession();
+  const mine = useMyProjects();
   const loc = useLocation();
-  const path = loc.split("?")[0].replace(/\/+$/, "") || "/";
-  const org = useOrg();
-  const orgParam = useQuery("org");
-  const { projects, slug, status } = useScope();
+  const [pathname, search = ""] = loc.split("?");
+  const route = parseRouteScope(pathname, search);
+  const { org, project, projects, slug, status, effectiveProject } = useEffectiveProject();
   const activeId = useActiveProject();
+  const isFavorites = route.section === "favorites";
   const [open, setOpen] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [collapsed, setCollapsed] = useState(readIslandCollapsed);
@@ -1482,15 +1616,45 @@ function AuthedShell({ banner, children }: { banner?: ReactNode; children: React
 
   useEffect(() => setDrawer(false), [loc]);
 
-  // 1. 项目核心列表页缺乏 ?project= 时，自动锚定到记忆项目（或首个项目）
+  // 登录后加载个人收藏 ID 集合
   useEffect(() => {
-    if (!me || status !== "ok") return;
-    if (!CORE_PROJECT_PATHS.has(path) || slug || projects.length === 0) return;
-    const target = getRememberedProject(org?.id, projects);
-    if (!target) return;
-    if (!orgParam) setQuery("org", target.org.slug);
-    setQuery("project", target.slug);
-  }, [me, status, path, slug, projects, org?.id, orgParam]);
+    void ensureFavoritesLoaded(me?.user.id);
+  }, [me?.user.id]);
+
+  // 1. 旧模块路径（/board、/stories、/bugs、/stats、/kb、/kb/new）静默规范化至 /:org/... 或 /:org/:project/...
+  useEffect(() => {
+    if (!me || status !== "ok" || !route.isLegacy) return;
+    const keepParams = new URLSearchParams(search);
+    keepParams.delete("org");
+    keepParams.delete("project");
+    const extra = keepParams.toString();
+    const hash = location.hash;
+
+    if (route.section === "board" || route.section === "stories" || route.section === "bugs") {
+      if (!mine.data) return;
+      const target = project ?? getRememberedProject(org?.id, projects);
+      if (!target) return;
+      navigate(`${moduleHref(`/${route.section}`, target, extra, target.org)}${hash}`, true);
+      return;
+    }
+
+    if (route.section === "stats") {
+      if (!org || (slug && !project)) return;
+      navigate(`${moduleHref(STATS_PATH, project ?? null, extra, org)}${hash}`, true);
+      return;
+    }
+
+    if (route.section === "kb") {
+      if (!org || (slug && !project)) return;
+      navigate(`${kbHref(org.slug, project?.slug, extra)}${hash}`, true);
+      return;
+    }
+
+    if (route.section === "kb_new") {
+      if (!org || (slug && !project)) return;
+      navigate(`${kbNewHref(org.slug, project?.slug)}${extra ? `?${extra}` : ""}${hash}`, true);
+    }
+  }, [me, status, route.isLegacy, route.section, search, mine.data, project, projects, org, slug]);
 
   // 2. 在详情页通过 useActiveProject() 暴露项目 ID 时，同步记为该工作区最近访问项目
   useEffect(() => {
@@ -1560,22 +1724,38 @@ function AuthedShell({ banner, children }: { banner?: ReactNode; children: React
               </Button>
             </DialogPrimitive.Trigger>
             <Link
-              to={org ? `/?org=${encodeURIComponent(org.slug)}` : "/"}
+              to={org ? orgHref(org.slug) : "/"}
               className="hit-44 ml-0.5 shrink-0 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/80"
               aria-label="Team Kanban 首页"
             >
               <BrandMark className="size-6" />
             </Link>
             <ScopeChip compact />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="hit-44 ml-auto shrink-0 rounded-full"
-              aria-label="搜索页面"
-              onClick={() => setOpen(true)}
-            >
-              <Search className="size-4" />
-            </Button>
+            <div className="ml-auto flex shrink-0 items-center gap-0.5">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className={cn("hit-44 shrink-0 rounded-full", isFavorites && "bg-primary-soft")}
+                asChild
+              >
+                <Link
+                  to={moduleHref(FAVORITES_PATH, effectiveProject, "", org)}
+                  aria-label="我的收藏"
+                  aria-current={isFavorites ? "page" : undefined}
+                >
+                  <Star className={cn("size-4", isFavorites && "fill-amber-400 text-amber-500 dark:fill-amber-400 dark:text-amber-400")} />
+                </Link>
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="hit-44 shrink-0 rounded-full"
+                aria-label="搜索页面"
+                onClick={() => setOpen(true)}
+              >
+                <Search className="size-4" />
+              </Button>
+            </div>
           </header>
           {banner}
           {children}

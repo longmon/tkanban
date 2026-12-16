@@ -8,7 +8,7 @@ import { Link, navigate, setQuery, useQuery } from "../router";
 import { BUG_SEVERITY_LABEL, ErrorBox, PAGE_TYPE_LABEL, useLoad, useSession } from "../ui";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DashCard, HBars, Heatmap, RankRow, StackBars, ThinBars, type BarSeries, type TableData } from "../components/dash-charts";
-import { moduleHref, STATS_PATH, useOrg, useScope } from "../nav";
+import { moduleHref, pageHref, STATS_PATH, useOrg, useScope } from "../nav";
 import { AVA, Backlog, BUCKETS, bucketLabel, bucketTip, DEFAULT_BUCKET, Delta, Empty, ExportButton, FilterSelect, Kpi, pct, Ranks, RANGES, signed, TZ } from "./workbench";
 import type { BugStatusCounts, Stats, StatsBucket, StatsDetail, StatsRange, StoryStatusCounts } from "../types";
 
@@ -202,7 +202,8 @@ function Mine({ s, d, tables, bucketSel }: { s: Stats | null | undefined; d: Sta
 
 function Sys({ s, d, tables, bucketSel }: { s: Stats | null | undefined; d: StatsDetail | null | undefined; tables: Record<string, TableData> | null; bucketSel: ReactNode }) {
   const t = tables ?? {};
-  const { projects } = useScope();
+  const org = useOrg();
+  const { project, projects } = useScope();
   const projIndex = (id: string) => Math.max(0, projects.findIndex((p) => p.id === id));
   const k = s?.kpi;
   const name = (id: string) => s?.by_project.find((p) => p.id === id)?.name ?? projects.find((p) => p.id === id)?.name ?? "";
@@ -279,10 +280,12 @@ function Sys({ s, d, tables, bucketSel }: { s: Stats | null | undefined; d: Stat
         <DashCard title="等得最久" note="前 5 项" table={t.等得最久}>
           {!d?.backlog ? <Skel h={200} /> : !d.backlog.oldest.length ? <Empty>没有积压</Empty> : (
             <ul className="mt-1">
-              {d.backlog.oldest.map((x) => (
+              {d.backlog.oldest.map((x) => {
+                const projSlug = x.project_slug ?? projects.find((p) => p.id === x.project_id)?.slug ?? s?.by_project.find((p) => p.id === x.project_id)?.slug ?? project?.slug;
+                return (
                 <li key={x.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 border-t py-2.5 text-[13px] first:border-t-0">
                   <span className="font-semibold text-muted-foreground tabular-nums">{x.kind === "bug" ? "BUG" : "STORY"}-{x.no}</span>
-                  <Link to={`/pages/${x.id}`} className="min-w-0 hover:underline">
+                  <Link to={pageHref(org?.slug, projSlug, x.id)} className="min-w-0 hover:underline">
                     <span className="block truncate">
                       {x.severity && <span className="mr-1.5 rounded-[5px] bg-coral-soft px-1.5 text-[11px] font-semibold text-coral-ink">{BUG_SEVERITY_LABEL[x.severity]}</span>}{x.title}
                     </span>
@@ -290,7 +293,8 @@ function Sys({ s, d, tables, bucketSel }: { s: Stats | null | undefined; d: Stat
                   </Link>
                   <b className="font-semibold text-coral-ink tabular-nums">{Math.floor(x.age_days)} 天</b>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </DashCard>

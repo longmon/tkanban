@@ -35,8 +35,10 @@ pub(super) struct Row {
     pub(super) id: Uuid,
     pub(super) org_id: Uuid,
     org_name: String,
+    org_slug: String,
     pub(super) project_id: Option<Uuid>,
     project_name: Option<String>,
+    project_slug: Option<String>,
     pub(super) source_type: String,
     pub(super) source_id: Uuid,
     source_label: Option<String>,
@@ -66,7 +68,7 @@ fn select(where_inner: &str, superadmin: bool) -> String {
     let (join, bypass) = if superadmin { ("LEFT JOIN", "true OR ") } else { ("JOIN", "") };
     format!(
         "SELECT x.* FROM (
-           SELECT k.id, k.org_id, o.name AS org_name, k.project_id, pr.name AS project_name, k.source_type, k.source_id,
+           SELECT k.id, k.org_id, o.name AS org_name, o.slug AS org_slug, k.project_id, pr.name AS project_name, pr.slug AS project_slug, k.source_type, k.source_id,
                   CASE k.source_type WHEN 'story' THEN (SELECT t.prefix || '-' || r.number FROM requirements r JOIN item_types t ON t.org_id = r.org_id AND t.id = r.type_id WHERE r.page_id = k.source_id)
                                      WHEN 'bug' THEN (SELECT 'BUG-' || r.number FROM requirements r JOIN item_types t ON t.id=r.type_id AND t.builtin='bug' WHERE r.page_id=k.source_id) END AS source_label,
                   k.title, k.summary, k.tags, k.status, k.model, k.error, k.attempts, k.created_by, cu.display_name AS creator_name,
@@ -94,13 +96,14 @@ fn select(where_inner: &str, superadmin: bool) -> String {
 }
 
 impl Row {
-    fn json(&self, enabled: bool) -> Value {
-        let project = match (self.project_id, &self.project_name) {
-            (Some(id), Some(n)) => json!({ "id": id, "name": n }),
+    fn json(&self, enabled: bool, public_url: &str) -> Value {
+        let project = match (self.project_id, &self.project_name, &self.project_slug) {
+            (Some(id), Some(n), Some(slug)) => json!({ "id": id, "name": n, "slug": slug }),
             _ => Value::Null,
         };
         json!({
-            "id": self.id, "org": { "id": self.org_id, "name": self.org_name }, "project": project,
+            "id": self.id, "org": { "id": self.org_id, "name": self.org_name, "slug": self.org_slug }, "project": project,
+            "url": crate::urls::kb_url(public_url, &self.org_slug, self.project_slug.as_deref(), self.id),
             "source": { "type": self.source_type, "id": self.source_id, "label": self.source_label },
             "title": self.title, "summary": self.summary, "tags": self.tags, "status": self.status,
             "model": self.model, "error": self.error, "attempts": self.attempts,
@@ -189,7 +192,7 @@ pub async fn list_entries(State(st): State<AppState>, c: Caller, Q(page): Q<Page
         .await?;
     let (rows, next) = crate::util::paginate(rows, page.limit(), |r| r.id.to_string());
     let on = enabled(&st).await?;
-    let mut v = list(rows.iter().map(|r| r.json(on)).collect(), next);
+    let mut v = list(rows.iter().map(|r| r.json(on, &st.cfg.public_url)).collect(), next);
     v["enabled"] = json!(on);
     Ok(Json(v))
 }
@@ -197,7 +200,7 @@ pub async fn list_entries(State(st): State<AppState>, c: Caller, Q(page): Q<Page
 pub(super) async fn entry_json(st: &AppState, c: &Caller, id: Uuid) -> AppResult<Value> {
     let row = load(st, c, id, true).await?;
     let on = enabled(st).await?;
-    let mut v = row.json(on);
+    let mut v = row.json(on, &st.cfg.public_url);
     v["enabled"] = json!(on);
     if row.source_type == "submitted" {
         let raw: Option<String> = sqlx::query_scalar("SELECT raw FROM knowledge_entries WHERE id = $1").bind(id).fetch_one(&st.db).await?;

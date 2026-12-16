@@ -327,7 +327,9 @@ pub struct PageRow {
     /// 非空 = 已关闭：只有 can_manage_closed 的人能看，任何人不能提交
     pub closed_at: Option<DateTime<Utc>>,
     pub project_name: String,
+    pub project_slug: String,
     pub org_name: String,
+    pub org_slug: String,
     pub org_role: Option<String>,
     pub role: Option<String>,
     pub in_group: bool,
@@ -366,7 +368,7 @@ impl PageRow {
 async fn load_page(db: &PgPool, page_id: Uuid, user: Option<Uuid>) -> AppResult<Option<PageRow>> {
     let sql = format!(
         "SELECT p.id, p.org_id, p.project_id, p.title, p.kind, p.page_type, p.generated_by, p.version, p.visibility, p.accept_responses,
-                p.results_visible_to, p.response_seq, p.updated_at, p.closes_at, p.summary, p.highlights, p.created_by, p.closed_at, pr.name AS project_name, o.name AS org_name,
+                p.results_visible_to, p.response_seq, p.updated_at, p.closes_at, p.summary, p.highlights, p.created_by, p.closed_at, pr.name AS project_name, pr.slug AS project_slug, o.name AS org_name, o.slug AS org_slug,
                 m.role AS org_role, {} AS role,
                 EXISTS (SELECT 1 FROM page_groups pg
                           JOIN group_members gm ON gm.org_id = pg.org_id AND gm.group_id = pg.group_id

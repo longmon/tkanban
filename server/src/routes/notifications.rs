@@ -426,12 +426,14 @@ struct Row {
     closes_at: Option<DateTime<Utc>>,
     my_submitted: bool,
     can_view_results: bool,
+    org_slug: String,
     project_id: Uuid,
     project_name: String,
+    project_slug: String,
 }
 
 impl Row {
-    fn json(&self) -> Value {
+    fn json(&self, public_url: &str) -> Value {
         // 提交者名字只给能看该页结果的人（同 /activity）；访客只给数量
         let actors = if self.kind == "responses" && !self.can_view_results { json!([]) } else { self.actors.clone() };
         json!({
@@ -440,7 +442,9 @@ impl Row {
             "page": {
                 "id": self.page_id, "title": self.title, "page_type": self.page_type, "category": page_category(&self.page_type),
                 "accept_responses": self.accept_responses, "closes_at": ts_opt(&self.closes_at), "my_submitted": self.my_submitted,
-                "project": { "id": self.project_id, "name": self.project_name },
+                "org_slug": self.org_slug,
+                "url": crate::urls::page_url(public_url, &self.org_slug, &self.project_slug, self.page_id),
+                "project": { "id": self.project_id, "name": self.project_name, "slug": self.project_slug },
             },
         })
     }
@@ -501,7 +505,7 @@ pub async fn list_notifications(State(st): State<AppState>, c: Caller, Q(page): 
                             FROM unnest(n.actor_ids) WITH ORDINALITY a(id, ord) JOIN users u ON u.id = a.id), '[]') AS actors,
                 x.title, x.page_type, x.accept_responses, x.closes_at, x.my_submitted,
                 COALESCE(x.role IN ('admin', 'editor') OR x.results_visible_to = 'viewers', false) AS can_view_results,
-                x.project_id, pr.name AS project_name
+                x.project_id, pr.name AS project_name, x.org_slug, pr.slug AS project_slug
            FROM notifications n
            {}
            JOIN projects pr ON pr.id = x.project_id
@@ -520,7 +524,7 @@ pub async fn list_notifications(State(st): State<AppState>, c: Caller, Q(page): 
     } else {
         None
     };
-    let mut v = list(rows.iter().map(Row::json).collect(), next);
+    let mut v = list(rows.iter().map(|r| r.json(&st.cfg.public_url)).collect(), next);
     v["unread_mentions"] = if q.unread == Some(false) { Value::Null } else { json!(unread_mentions(&mut tx, uid, q.org_id).await?) };
     tx.commit().await?;
     // 前端据此确认响应属于当前登录身份（多标签页换账号时丢弃不属于自己的响应）

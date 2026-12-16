@@ -73,6 +73,9 @@ async fn mention_permissions_and_dedupe() {
     assert_eq!(f["items"][0]["note"], "周五前投");
     assert_eq!(f["items"][0]["actors"][0]["id"], json!(w.pm.user_id));
     assert_eq!(f["items"][0]["page"]["title"], "团建投票");
+    assert_eq!(f["items"][0]["page"]["org_slug"], "acme");
+    assert_eq!(f["items"][0]["page"]["project"], json!({ "id": w.proj, "name": "p", "slug": "p" }));
+    assert_eq!(f["items"][0]["page"]["url"], format!("{PUBLIC}/acme/p/{page}"));
     // 24 小时内再 @ 同一人 → 去重，不新增也不刷新（即使已读）
     h.req(&w.dev, "GET", &format!("/api/pages/{page}/view"), None).await.ok(200);
     let r = mention(&h, &w.owner, &page, json!({ "users": ["dev@example.com"] })).await.ok(200);
@@ -331,7 +334,10 @@ async fn named_target_revoked_while_waiting_for_page_lock_rejects_whole_batch() 
     let revoke = async {
         // 等 @ 进入锁等待，再把 qa 移出项目（看不到页面），然后放锁
         for _ in 0..40 {
-            let n: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'").fetch_one(&h.db).await.unwrap();
+            let n: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
+                .fetch_one(&h.db)
+                .await
+                .unwrap();
             if n > 0 {
                 break;
             }
@@ -380,7 +386,7 @@ async fn connection_lost_inside_notification_savepoint_never_reports_false_succe
     let kill = async {
         for _ in 0..40 {
             let n: i64 = sqlx::query_scalar(
-                "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%INSERT INTO notifications%'",
+                "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%INSERT INTO notifications%'",
             )
             .fetch_one(&h.db)
             .await
@@ -409,7 +415,10 @@ async fn named_target_all_skipped_still_rechecked_in_final_statement() {
     let req = mention(&h, &w.pm, &page, json!({ "users": ["qa@example.com"] }));
     let revoke = async {
         for _ in 0..40 {
-            let n: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'").fetch_one(&h.db).await.unwrap();
+            let n: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
+                .fetch_one(&h.db)
+                .await
+                .unwrap();
             if n > 0 {
                 break;
             }

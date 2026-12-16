@@ -147,6 +147,22 @@ pub fn text_field(name: &str, v: &str, min: usize, max: usize) -> AppResult<Stri
     Ok(t.to_string())
 }
 
+/// 组织（工作区）slug 保留词：覆盖服务端静态前缀、前端一级系统路由、旧兼容前缀及常见静态资源/约定保留词
+pub const RESERVED_ORG_SLUGS: &[&str] = &[
+    "api", "h", "openui", "assets", "pdfjs", "vditor", "install", "index",
+    "favicon", "robots", "sitemap", "health", "metrics", "well-known",
+    "login", "register", "verify-email", "forgot-password", "reset-password",
+    "invite", "s", "settings", "admin", "orgs", "favorites",
+    "o", "pages", "projects", "board", "stories", "bugs", "stats", "kb",
+    "new", "docs", "me", "groups", "members", "manage",
+];
+
+/// 项目 slug 保留词：覆盖项目级及工作区级子路径关键词
+pub const RESERVED_PROJECT_SLUGS: &[&str] = &[
+    "manage", "groups", "stats", "kb", "settings", "members",
+    "board", "stories", "bugs", "pages", "new", "edit", "results", "links",
+];
+
 pub fn slug_field(v: &str) -> AppResult<String> {
     let ok = !v.is_empty()
         && v.len() <= 40
@@ -155,6 +171,22 @@ pub fn slug_field(v: &str) -> AppResult<String> {
         && !v.ends_with('-')
         && !v.contains("--");
     if ok { Ok(v.to_string()) } else { Err(AppError::field("slug", "只能是小写字母、数字和单个连字符，1..40 字符")) }
+}
+
+pub fn org_slug_field(v: &str) -> AppResult<String> {
+    let s = slug_field(v)?;
+    if RESERVED_ORG_SLUGS.contains(&s.as_str()) {
+        return Err(AppError::field("slug", "该标识为系统保留路径，请换一个"));
+    }
+    Ok(s)
+}
+
+pub fn project_slug_field(v: &str) -> AppResult<String> {
+    let s = slug_field(v)?;
+    if RESERVED_PROJECT_SLUGS.contains(&s.as_str()) {
+        return Err(AppError::field("slug", "该标识为系统保留路径，请换一个"));
+    }
+    Ok(s)
 }
 
 pub fn email_field(v: &str) -> AppResult<String> {
@@ -244,4 +276,55 @@ pub fn like_prefix(q: &str) -> String {
     }
     s.push('%');
     s
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::*;
+
+    #[test]
+    fn reserved_slug_blacklists_are_exact_and_valid() {
+        assert_eq!(RESERVED_ORG_SLUGS.len(), 39);
+        assert_eq!(RESERVED_PROJECT_SLUGS.len(), 14);
+        assert_eq!(RESERVED_ORG_SLUGS.iter().copied().collect::<HashSet<_>>().len(), 39);
+        assert_eq!(RESERVED_PROJECT_SLUGS.iter().copied().collect::<HashSet<_>>().len(), 14);
+
+        for &w in RESERVED_ORG_SLUGS {
+            assert!(slug_field(w).is_ok(), "org reserved word {w} must satisfy base slug format");
+            let err = org_slug_field(w).unwrap_err();
+            assert_eq!(err.status.as_u16(), 400, "{w}");
+            assert_eq!(err.code, "validation_failed", "{w}");
+            assert_eq!(
+                err.details.as_ref().and_then(|d| d["fields"]["slug"].as_str()),
+                Some("该标识为系统保留路径，请换一个"),
+                "{w}"
+            );
+        }
+
+        for &w in RESERVED_PROJECT_SLUGS {
+            assert!(slug_field(w).is_ok(), "project reserved word {w} must satisfy base slug format");
+            let err = project_slug_field(w).unwrap_err();
+            assert_eq!(err.status.as_u16(), 400, "{w}");
+            assert_eq!(err.code, "validation_failed", "{w}");
+            assert_eq!(
+                err.details.as_ref().and_then(|d| d["fields"]["slug"].as_str()),
+                Some("该标识为系统保留路径，请换一个"),
+                "{w}"
+            );
+        }
+
+        // 正常 slug 均放行；仅属组织保留词的词在项目级放行，反之亦然
+        assert_eq!(org_slug_field("acme-corp").unwrap(), "acme-corp");
+        assert_eq!(project_slug_field("web-app-2").unwrap(), "web-app-2");
+        assert_eq!(project_slug_field("api").unwrap(), "api");
+        assert_eq!(org_slug_field("edit").unwrap(), "edit");
+
+        // 格式校验依然优先
+        for bad in ["", "Bad", "-abc", "abc-", "a--b", "install.sh"] {
+            assert_eq!(org_slug_field(bad).unwrap_err().code, "validation_failed", "{bad}");
+            assert_eq!(project_slug_field(bad).unwrap_err().code, "validation_failed", "{bad}");
+        }
+    }
 }

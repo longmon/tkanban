@@ -586,3 +586,51 @@ async fn my_bugs_summary_and_project_counts() {
     // critical 那条已改为 fixed
     assert_eq!(l["counts"], json!({ "open": 3, "in_progress": 0, "fixed": 2, "closed": 1, "critical_open": 0 }));
 }
+
+#[tokio::test]
+async fn bug_urls_and_project_slugs() {
+    let h = H::new().await;
+    let w = world(&h).await;
+
+    let created = h
+        .req(&w.dev, "POST", &format!("/api/projects/{}/bugs", w.proj), Some(json!({ "title": "首页报错", "assignee_ids": [w.dev.user_id] })))
+        .await
+        .ok(201);
+    let bid = s(&created["id"]);
+    let expected = format!("{PUBLIC}/acme/p/{bid}");
+    assert_eq!((created["org_slug"].as_str(), created["project_slug"].as_str()), (Some("acme"), Some("p")));
+    assert_eq!(created["url"], expected);
+    assert_eq!(created["project_name"], "p");
+    assert_eq!(created["project"], json!({ "id": w.proj, "name": "p", "slug": "p", "org_slug": "acme" }));
+
+    let detail = h.req(&w.dev, "GET", &format!("/api/bugs/{bid}"), None).await.ok(200);
+    assert_eq!(detail["org_slug"], "acme");
+    assert_eq!(detail["project_slug"], "p");
+    assert_eq!(detail["url"], expected);
+    assert_eq!(detail["project_name"], "p");
+    assert_eq!(detail["project"], json!({ "id": w.proj, "name": "p", "slug": "p", "org_slug": "acme" }));
+
+    let proj_list = h.req(&w.dev, "GET", &format!("/api/projects/{}/bugs", w.proj), None).await.ok(200);
+    assert_eq!(proj_list["items"][0]["org_slug"], "acme");
+    assert_eq!(proj_list["items"][0]["project_slug"], "p");
+    assert_eq!(proj_list["items"][0]["url"], expected);
+
+    let my_list = h.req(&w.dev, "GET", "/api/me/bugs?scope=assigned", None).await.ok(200);
+    assert_eq!(my_list["items"][0]["org_slug"], "acme");
+    assert_eq!(my_list["items"][0]["project_slug"], "p");
+    assert_eq!(my_list["items"][0]["url"], expected);
+
+    // 确认需求管理列表（item_scope=requirements）仍排除 Bug、Bug 列表仍排除需求
+    publish_with(
+        &h,
+        &w.qa,
+        json!({ "project_id": w.proj, "title": "普通需求", "kind": "openui", "page_type": "requirement", "visibility": "project", "story": {} }),
+    )
+    .await;
+    let reqs = h.req(&w.dev, "GET", &format!("/api/pages?project_id={}&page_type=requirement&item_scope=requirements", w.proj), None).await.ok(200);
+    assert_eq!(reqs["items"].as_array().unwrap().len(), 1);
+    assert_eq!(reqs["items"][0]["title"], "普通需求");
+    let bugs = h.req(&w.dev, "GET", &format!("/api/projects/{}/bugs", w.proj), None).await.ok(200);
+    assert_eq!(bugs["items"].as_array().unwrap().len(), 1);
+    assert_eq!(bugs["items"][0]["id"], bid.as_str());
+}

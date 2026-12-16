@@ -15,31 +15,209 @@ use axum::{
     response::IntoResponse,
 };
 use common::*;
+use hmac::{Hmac, Mac};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 type Store = Arc<Mutex<HashMap<String, Vec<u8>>>>;
+type AuthLog = Arc<Mutex<Vec<(String, &'static str)>>>;
 
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-/// path-style 桩：没带签名 403；PUT 核对 x-amz-content-sha256；HEAD / GET(Range) / DELETE
-async fn mock_s3() -> (String, Store) {
-    async fn h(State(m): State<Store>, req: Request) -> axum::response::Response {
-        let (parts, body) = req.into_parts();
-        if !parts.uri.query().unwrap_or("").contains("X-Amz-Signature=") {
-            return (S::FORBIDDEN, "<Error><Code>AccessDenied</Code></Error>").into_response();
+fn hmac_sha256(key: &[u8], msg: &str) -> Vec<u8> {
+    let mut m = Hmac::<Sha256>::new_from_slice(key).expect("hmac key");
+    m.update(msg.as_bytes());
+    m.finalize().into_bytes().to_vec()
+}
+
+fn enc(s: &str) -> String {
+    s.bytes()
+        .map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
+        .collect()
+}
+
+fn pct_decode(s: &str) -> Option<String> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' {
+            let hi = *b.get(i + 1)? as char;
+            let lo = *b.get(i + 2)? as char;
+            out.push(u8::from_str_radix(&format!("{hi}{lo}"), 16).ok()?);
+            i += 3;
+        } else {
+            out.push(b[i]);
+            i += 1;
         }
+    }
+    String::from_utf8(out).ok()
+}
+
+fn verify_sigv4(parts: &axum::http::request::Parts, body: &[u8], ak: &str, sk: &str, region: &str) -> Result<&'static str, (S, &'static str)> {
+    let auth = parts.headers.get("authorization").and_then(|v| v.to_str().ok());
+    let raw_qs = parts.uri.query().unwrap_or("");
+    let has_qsig = raw_qs.split('&').any(|p| p.starts_with("X-Amz-Signature="));
+    if auth.is_some() && has_qsig {
+        return Err((S::BAD_REQUEST, "<Error><Code>InvalidArgument</Code></Error>"));
+    }
+    let build_canon_headers = |signed: &str| -> Option<String> {
+        let names: Vec<&str> = signed.split(';').collect();
+        if names.is_empty() || !names.contains(&"host") || !names.windows(2).all(|w| w[0] < w[1]) {
+            return None;
+        }
+        let mut out = String::new();
+        for h in names {
+            let vals: Vec<String> = parts
+                .headers
+                .get_all(h)
+                .iter()
+                .map(|v| v.to_str().ok().map(|s| s.split_whitespace().collect::<Vec<_>>().join(" ")))
+                .collect::<Option<Vec<_>>>()?;
+            if vals.is_empty() {
+                return None;
+            }
+            out.push_str(&format!("{h}:{}\n", vals.join(",")));
+        }
+        Some(out)
+    };
+    let compute_sig = |canon: &str, amz_date: &str, date: &str| -> String {
+        let scope = format!("{date}/{region}/s3/aws4_request");
+        let sts = format!("AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}", hex(&Sha256::digest(canon.as_bytes())));
+        let k = hmac_sha256(format!("AWS4{sk}").as_bytes(), date);
+        let k = hmac_sha256(&k, region);
+        let k = hmac_sha256(&k, "s3");
+        let k = hmac_sha256(&k, "aws4_request");
+        hex(&hmac_sha256(&k, &sts))
+    };
+
+    if let Some(auth) = auth {
+        let rest = auth.strip_prefix("AWS4-HMAC-SHA256 ").ok_or((S::FORBIDDEN, "<Error><Code>InvalidArgument</Code></Error>"))?;
+        let (mut cred, mut signed, mut sig) = (None, None, None);
+        for part in rest.split(',') {
+            let (k, v) = part.trim().split_once('=').ok_or((S::FORBIDDEN, "<Error><Code>AuthorizationHeaderMalformed</Code></Error>"))?;
+            match k {
+                "Credential" => cred = Some(v),
+                "SignedHeaders" => signed = Some(v),
+                "Signature" => sig = Some(v),
+                _ => return Err((S::FORBIDDEN, "<Error><Code>AuthorizationHeaderMalformed</Code></Error>")),
+            }
+        }
+        let (cred, signed, sig) = (
+            cred.ok_or((S::FORBIDDEN, "<Error><Code>AuthorizationHeaderMalformed</Code></Error>"))?,
+            signed.ok_or((S::FORBIDDEN, "<Error><Code>AuthorizationHeaderMalformed</Code></Error>"))?,
+            sig.ok_or((S::FORBIDDEN, "<Error><Code>AuthorizationHeaderMalformed</Code></Error>"))?,
+        );
+        let cp: Vec<&str> = cred.split('/').collect();
+        if cp.len() != 5 || cp[0] != ak {
+            return Err((S::FORBIDDEN, "<Error><Code>InvalidAccessKeyId</Code></Error>"));
+        }
+        if cp[2] != region || cp[3] != "s3" || cp[4] != "aws4_request" {
+            return Err((S::FORBIDDEN, "<Error><Code>AuthorizationHeaderMalformed</Code></Error>"));
+        }
+        let amz_date = parts.headers.get("x-amz-date").and_then(|v| v.to_str().ok()).ok_or((S::FORBIDDEN, "<Error><Code>AccessDenied</Code></Error>"))?;
+        if amz_date.len() != 16 || !amz_date.starts_with(cp[1]) {
+            return Err((S::FORBIDDEN, "<Error><Code>AccessDenied</Code></Error>"));
+        }
+        let payload_sha = parts.headers.get("x-amz-content-sha256").and_then(|v| v.to_str().ok()).ok_or((S::FORBIDDEN, "<Error><Code>AccessDenied</Code></Error>"))?;
+        let sh_list: Vec<&str> = signed.split(';').collect();
+        if !sh_list.contains(&"x-amz-date") || !sh_list.contains(&"x-amz-content-sha256") || (parts.method == "PUT" && !sh_list.contains(&"content-length")) {
+            return Err((S::FORBIDDEN, "<Error><Code>AccessDenied</Code></Error>"));
+        }
+        let canon_headers = build_canon_headers(signed).ok_or((S::FORBIDDEN, "<Error><Code>SignatureDoesNotMatch</Code></Error>"))?;
+        let mut qp: Vec<(String, String)> = raw_qs
+            .split('&')
+            .filter(|s| !s.is_empty())
+            .map(|p| {
+                let (k, v) = p.split_once('=').unwrap_or((p, ""));
+                Some((enc(&pct_decode(k)?), enc(&pct_decode(v)?)))
+            })
+            .collect::<Option<Vec<_>>>()
+            .ok_or((S::BAD_REQUEST, "<Error><Code>InvalidURI</Code></Error>"))?;
+        qp.sort();
+        let cqs = qp.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("&");
+        let canon = format!("{}\n{}\n{cqs}\n{canon_headers}\n{signed}\n{payload_sha}", parts.method.as_str(), parts.uri.path());
+        if compute_sig(&canon, amz_date, cp[1]) != sig {
+            return Err((S::FORBIDDEN, "<Error><Code>SignatureDoesNotMatch</Code><Message>Signature mismatch</Message></Error>"));
+        }
+        if payload_sha != hex(&Sha256::digest(body)) {
+            return Err((S::BAD_REQUEST, "<Error><Code>XAmzContentSHA256Mismatch</Code></Error>"));
+        }
+        return Ok("header");
+    }
+
+    if has_qsig {
+        let pairs: Vec<(String, String)> = raw_qs
+            .split('&')
+            .filter(|s| !s.is_empty())
+            .map(|p| {
+                let (k, v) = p.split_once('=').unwrap_or((p, ""));
+                Some((pct_decode(k)?, pct_decode(v)?))
+            })
+            .collect::<Option<Vec<_>>>()
+            .ok_or((S::FORBIDDEN, "<Error><Code>AccessDenied</Code></Error>"))?;
+        let qget = |k: &str| pairs.iter().find(|(pk, _)| pk == k).map(|(_, v)| v.as_str());
+        if qget("X-Amz-Algorithm") != Some("AWS4-HMAC-SHA256") {
+            return Err((S::FORBIDDEN, "<Error><Code>InvalidRequest</Code></Error>"));
+        }
+        let cred = qget("X-Amz-Credential").ok_or((S::FORBIDDEN, "<Error><Code>AccessDenied</Code></Error>"))?;
+        let cp: Vec<&str> = cred.split('/').collect();
+        if cp.len() != 5 || cp[0] != ak {
+            return Err((S::FORBIDDEN, "<Error><Code>InvalidAccessKeyId</Code></Error>"));
+        }
+        if cp[2] != region || cp[3] != "s3" || cp[4] != "aws4_request" {
+            return Err((S::FORBIDDEN, "<Error><Code>AuthorizationQueryParametersError</Code></Error>"));
+        }
+        let amz_date = qget("X-Amz-Date").ok_or((S::FORBIDDEN, "<Error><Code>AccessDenied</Code></Error>"))?;
+        if amz_date.len() != 16 || !amz_date.starts_with(cp[1]) {
+            return Err((S::FORBIDDEN, "<Error><Code>AccessDenied</Code></Error>"));
+        }
+        if qget("X-Amz-Expires").and_then(|v| v.parse::<u64>().ok()).unwrap_or(0) == 0 {
+            return Err((S::FORBIDDEN, "<Error><Code>AccessDenied</Code></Error>"));
+        }
+        let signed = qget("X-Amz-SignedHeaders").ok_or((S::FORBIDDEN, "<Error><Code>AccessDenied</Code></Error>"))?;
+        let sig = qget("X-Amz-Signature").ok_or((S::FORBIDDEN, "<Error><Code>AccessDenied</Code></Error>"))?;
+        let canon_headers = build_canon_headers(signed).ok_or((S::FORBIDDEN, "<Error><Code>SignatureDoesNotMatch</Code></Error>"))?;
+        let mut qp: Vec<(String, String)> = pairs.iter().filter(|(k, _)| k != "X-Amz-Signature").map(|(k, v)| (enc(k), enc(v))).collect();
+        qp.sort();
+        let cqs = qp.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("&");
+        let canon = format!("{}\n{}\n{cqs}\n{canon_headers}\n{signed}\nUNSIGNED-PAYLOAD", parts.method.as_str(), parts.uri.path());
+        if compute_sig(&canon, amz_date, cp[1]) != sig {
+            return Err((S::FORBIDDEN, "<Error><Code>SignatureDoesNotMatch</Code><Message>Presigned signature mismatch</Message></Error>"));
+        }
+        if parts.method == "PUT" {
+            let want = parts.headers.get("x-amz-content-sha256").and_then(|v| v.to_str().ok()).unwrap_or("");
+            if want != hex(&Sha256::digest(body)) {
+                return Err((S::BAD_REQUEST, "<Error><Code>XAmzContentSHA256Mismatch</Code></Error>"));
+            }
+        }
+        return Ok("query");
+    }
+
+    Err((S::FORBIDDEN, "<Error><Code>AccessDenied</Code></Error>"))
+}
+
+/// path-style 严格 SigV4 桩：同时验证 Authorization Header 与 Query String（UNSIGNED-PAYLOAD）签名；PUT 核对 x-amz-content-sha256；HEAD / GET(Range) / DELETE
+async fn mock_s3() -> (String, Store, AuthLog) {
+    #[derive(Clone)]
+    struct St {
+        store: Store,
+        auth_log: AuthLog,
+    }
+    async fn h(State(st): State<St>, req: Request) -> axum::response::Response {
+        let (parts, body) = req.into_parts();
         let key = parts.uri.path().to_string();
         let body: Bytes = axum::body::to_bytes(body, usize::MAX).await.unwrap();
-        let mut m = m.lock().unwrap();
+        let mode = match verify_sigv4(&parts, &body, "AK", "SECRET-9876", "auto") {
+            Ok(m) => m,
+            Err(e) => return e.into_response(),
+        };
+        st.auth_log.lock().unwrap().push((parts.method.to_string(), mode));
+        let mut m = st.store.lock().unwrap();
         match parts.method.as_str() {
             "PUT" => {
-                let want = parts.headers.get("x-amz-content-sha256").and_then(|v| v.to_str().ok()).unwrap_or("");
-                if want != hex(&Sha256::digest(&body)) {
-                    return (S::BAD_REQUEST, "<Error><Code>XAmzContentSHA256Mismatch</Code></Error>").into_response();
-                }
                 m.insert(key, body.to_vec());
                 S::OK.into_response()
             }
@@ -62,11 +240,12 @@ async fn mock_s3() -> (String, Store) {
         }
     }
     let store: Store = Default::default();
-    let app = axum::Router::new().fallback(h).with_state(store.clone());
+    let auth_log: AuthLog = Default::default();
+    let app = axum::Router::new().fallback(h).with_state(St { store: store.clone(), auth_log: auth_log.clone() });
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = l.local_addr().unwrap();
     tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
-    (format!("http://{addr}"), store)
+    (format!("http://{addr}"), store, auth_log)
 }
 
 fn pdf() -> Vec<u8> {
@@ -83,7 +262,8 @@ fn sha(b: &[u8]) -> String {
 
 #[tokio::test]
 async fn s3_backend_end_to_end() {
-    let (s3, store) = mock_s3().await;
+    let (s3, store, auth_log) = mock_s3().await;
+    let cli = reqwest::Client::builder().no_proxy().build().unwrap();
     let h = H::with(|c| c.upload_max_bytes = 4096).await;
     let root = register(&h, "root@example.com").await;
     sqlx::query("UPDATE users SET is_superadmin = true WHERE id = $1::uuid").bind(&root.user_id).execute(&h.db).await.unwrap();
@@ -114,6 +294,17 @@ async fn s3_backend_end_to_end() {
     let raw: Value = sqlx::query_scalar("SELECT value FROM system_settings WHERE key = 'storage'").fetch_one(&h.db).await.unwrap();
     assert!(!raw.to_string().contains("SECRET-9876"));
     assert_eq!(h.req(&root, "POST", "/api/admin/settings/storage/test", None).await.ok(200)["ok"], true);
+    assert_eq!(
+        *auth_log.lock().unwrap(),
+        vec![("PUT".to_string(), "header"), ("HEAD".to_string(), "header"), ("GET".to_string(), "header"), ("DELETE".to_string(), "header")]
+    );
+    // 错误密钥被严格 SigV4 验签拒绝且不泄露密钥与地址
+    h.req(&root, "PUT", "/api/admin/settings", Some(json!({ "storage": { "secret_access_key": "WRONG-SECRET" } }))).await.ok(200);
+    let bad_test = h.req(&root, "POST", "/api/admin/settings/storage/test", None).await.ok(200);
+    assert_eq!(bad_test["ok"], false);
+    assert!(s(&bad_test["error"]).contains("SignatureDoesNotMatch") && !s(&bad_test["error"]).contains("WRONG-SECRET") && !s(&bad_test["error"]).contains("127.0.0.1"), "{bad_test}");
+    h.req(&root, "PUT", "/api/admin/settings", Some(json!({ "storage": { "secret_access_key": "SECRET-9876" } }))).await.ok(200);
+    assert_eq!(h.req(&root, "POST", "/api/admin/settings/storage/test", None).await.ok(200)["ok"], true);
 
     // 网页上传：写进 bucket，本机目录不留文件；下载 302 到预签名 GET，带 attachment
     let f = h.bytes(&pm, "POST", &format!("/api/stories/{id}/files?name=new.pdf"), pdf()).await.ok(201);
@@ -125,7 +316,8 @@ async fn s3_backend_end_to_end() {
     assert_eq!(r.status, 302);
     let loc = r.header("location");
     assert!(loc.starts_with(&format!("{s3}/kb/team/")) && loc.contains("response-content-disposition=attachment") && loc.contains("response-content-type=application%2Foctet-stream"), "{loc}");
-    assert_eq!(reqwest::get(&loc).await.unwrap().bytes().await.unwrap().to_vec(), pdf());
+    assert_eq!(cli.get(&loc).send().await.unwrap().bytes().await.unwrap().to_vec(), pdf());
+    assert_eq!(auth_log.lock().unwrap().last().cloned(), Some(("GET".to_string(), "query")));
     // 老的本机文件照常下载
     assert_eq!(h.req(&pm, "GET", &format!("/api/stories/{id}/files/{}", s(&local["id"])), None).await.body, pdf());
 
@@ -143,14 +335,19 @@ async fn s3_backend_end_to_end() {
     let r = h.req(&pm, "POST", &format!("/api/stories/{id}/files/{fid}/complete"), None).await;
     assert_eq!(r.code(), "upload_missing");
     assert_eq!(h.req(&pm, "POST", &format!("/api/stories/{id}/files/{fid}/complete"), None).await.status, 404);
-    // 正常流程
+    // 正常流程（含 Query 预签名 PUT 真正 SigV4 验签与防篡改）
     let p = pre(&h, &pm, &id, json!({ "name": "../直传.pdf", "size": body.len(), "sha256": sha(&body) })).await.ok(200);
-    let cli = reqwest::Client::new();
+    let mut bad_put = cli.put(format!("{}0", s(&p["upload_url"]))).body(body.clone());
+    for (k, v) in p["headers"].as_object().unwrap() {
+        bad_put = bad_put.header(k, s(v));
+    }
+    assert_eq!(bad_put.send().await.unwrap().status(), 403);
     let mut put = cli.put(s(&p["upload_url"])).body(body.clone());
     for (k, v) in p["headers"].as_object().unwrap() {
         put = put.header(k, s(v));
     }
     assert!(put.send().await.unwrap().status().is_success());
+    assert_eq!(auth_log.lock().unwrap().last().cloned(), Some(("PUT".to_string(), "query")));
     let fid = s(&p["file_id"]);
     let done = h.req(&pm, "POST", &format!("/api/stories/{id}/files/{fid}/complete"), None).await.ok(201);
     assert_eq!((done["id"].clone(), done["name"].clone(), done["sha256"].clone()), (json!(fid), json!("直传.pdf"), json!(sha(&body))));

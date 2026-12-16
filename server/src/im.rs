@@ -27,13 +27,14 @@ use chrono::{DateTime, Utc};
 use hmac::{Hmac, Mac};
 use serde_json::{Value, json};
 use sha2::Sha256;
-use sqlx::PgConnection;
+use sqlx::{FromRow, PgConnection};
 use uuid::Uuid;
 
 use crate::{
     AppState,
     config::Config,
     error::{AppError, AppResult},
+    urls,
     util::{self, new_id},
 };
 
@@ -515,17 +516,35 @@ async fn render(db: &mut PgConnection, cfg: &Config, actor: Uuid, ev: Ev<'_>) ->
     let base = &cfg.public_url;
     match ev {
         Ev::BugCreated(id) | Ev::BugAssigned(id) | Ev::BugStatus(id, _) => {
-            // Bug 事项主键 + projects 主键；指派人只读取用户
-            type Row = (Uuid, Uuid, String, i32, String, String, String, Vec<String>);
+            // Bug 事项主键 + orgs / projects 主键；指派人只读取用户
+            #[derive(FromRow)]
+            struct Row {
+                org_id: Uuid,
+                project_id: Uuid,
+                org_slug: String,
+                project_slug: String,
+                proj: String,
+                no: i32,
+                title: String,
+                sev: String,
+                status: String,
+                assignees: Vec<String>,
+            }
             let row: Option<Row> = sqlx::query_as(&format!(
-                "SELECT b.org_id, b.project_id, pr.name, b.no, b.title, b.severity, b.status,
-                        ARRAY(SELECT u.display_name FROM requirement_assignees a JOIN users u ON u.id = a.user_id WHERE a.page_id = b.id ORDER BY u.display_name)
-                   FROM {} b JOIN projects pr ON pr.org_id = b.org_id AND pr.id = b.project_id WHERE b.id = $1", crate::routes::bug_map::relation()
+                "SELECT b.org_id, b.project_id, o.slug AS org_slug, pr.slug AS project_slug, pr.name AS proj, b.no, b.title, b.severity AS sev, b.status,
+                        ARRAY(SELECT u.display_name FROM requirement_assignees a JOIN users u ON u.id = a.user_id WHERE a.page_id = b.id ORDER BY u.display_name) AS assignees
+                   FROM {} b
+                   JOIN orgs o ON o.id = b.org_id
+                   JOIN projects pr ON pr.org_id = b.org_id AND pr.id = b.project_id
+                  WHERE b.id = $1",
+                crate::routes::bug_map::relation()
             ))
             .bind(id)
             .fetch_optional(&mut *db)
             .await?;
-            let Some((org_id, project_id, proj, no, title, sev, status, assignees)) = row else { return Ok(None) };
+            let Some(Row { org_id, project_id, org_slug, project_slug, proj, no, title, sev, status, assignees }) = row else {
+                return Ok(None);
+            };
             let who = actor_name(db, actor).await?;
             let (proj, title) = (cut(&proj, 50), cut(&title, 200));
             let (sev_seg, sev_level) = severity(&sev);
@@ -550,17 +569,32 @@ async fn render(db: &mut PgConnection, cfg: &Config, actor: Uuid, ev: Ev<'_>) ->
                 }
                 _ => unreachable!(),
             };
-            Ok(Some(Msg { org_id, project_id, cat: "bug", note: Note { level, title: head, lines, link: format!("{base}/bugs/{id}") } }))
+            let link = urls::page_url(base, &org_slug, &project_slug, id);
+            Ok(Some(Msg { org_id, project_id, cat: "bug", note: Note { level, title: head, lines, link } }))
         }
         Ev::StoryCreated(id) | Ev::StoryAssigned(id) | Ev::StoryClaimed(id) | Ev::StoryStatus(id, _) | Ev::StoryStage(id, _, _) => {
-            // pages 主键 + requirements 主键 + projects 主键；指派走 requirement_assignees_page_idx
-            type Row = (Uuid, Uuid, String, String, String, String, Option<String>, Vec<String>);
+            // pages 主键 + requirements 主键 + orgs / projects 主键；指派走 requirement_assignees_page_idx
+            #[derive(FromRow)]
+            struct Row {
+                org_id: Uuid,
+                project_id: Uuid,
+                org_slug: String,
+                project_slug: String,
+                proj: String,
+                title: String,
+                code: String,
+                status: String,
+                prio: Option<String>,
+                assignees: Vec<String>,
+            }
             let row: Option<Row> = sqlx::query_as(
-                "SELECT p.org_id, p.project_id, pr.name, p.title, t.prefix || '-' || r.number, r.status, r.priority,
+                "SELECT p.org_id, p.project_id, o.slug AS org_slug, pr.slug AS project_slug, pr.name AS proj, p.title,
+                        t.prefix || '-' || r.number AS code, r.status, r.priority AS prio,
                         ARRAY(SELECT COALESCE(u.display_name, g.name) FROM requirement_assignees a
                                 LEFT JOIN users u ON u.id = a.user_id LEFT JOIN groups g ON g.id = a.group_id
-                               WHERE a.page_id = r.page_id ORDER BY 1)
+                               WHERE a.page_id = r.page_id ORDER BY 1) AS assignees
                    FROM pages p JOIN requirements r ON r.org_id = p.org_id AND r.page_id = p.id
+                   JOIN orgs o ON o.id = p.org_id
                    JOIN projects pr ON pr.org_id = p.org_id AND pr.id = p.project_id
                    JOIN item_types t ON t.org_id = r.org_id AND t.id = r.type_id
                   WHERE p.id = $1 AND p.deleted_at IS NULL AND t.builtin IS DISTINCT FROM 'bug'",
@@ -568,7 +602,9 @@ async fn render(db: &mut PgConnection, cfg: &Config, actor: Uuid, ev: Ev<'_>) ->
             .bind(id)
             .fetch_optional(&mut *db)
             .await?;
-            let Some((org_id, project_id, proj, title, code, status, prio, assignees)) = row else { return Ok(None) };
+            let Some(Row { org_id, project_id, org_slug, project_slug, proj, title, code, status, prio, assignees }) = row else {
+                return Ok(None);
+            };
             let who = actor_name(db, actor).await?;
             let (proj, title, code) = (cut(&proj, 50), cut(&title, 200), cut(&code, 30));
             let (head, rest): (String, Vec<Vec<Seg>>) = match ev {
@@ -590,20 +626,38 @@ async fn render(db: &mut PgConnection, cfg: &Config, actor: Uuid, ev: Ev<'_>) ->
             };
             let mut lines = vec![vec![t(title)]];
             lines.extend(rest);
-            Ok(Some(Msg { org_id, project_id, cat: "story", note: Note { level: Level::Info, title: vec![t(head)], lines, link: format!("{base}/pages/{id}") } }))
+            let link = urls::page_url(base, &org_slug, &project_slug, id);
+            Ok(Some(Msg { org_id, project_id, cat: "story", note: Note { level: Level::Info, title: vec![t(head)], lines, link } }))
         }
         Ev::PagePublished(id) | Ev::PageVersion(id) | Ev::PageNotify(id) | Ev::VoteClosing(id) => {
-            // pages 主键 + projects 主键
-            type Row = (Uuid, Uuid, String, String, Option<String>, i32, Option<DateTime<Utc>>, Option<String>);
+            // pages 主键 + orgs / projects 主键
+            #[derive(FromRow)]
+            struct Row {
+                org_id: Uuid,
+                project_id: Uuid,
+                org_slug: String,
+                project_slug: String,
+                proj: String,
+                title: String,
+                summary: Option<String>,
+                version: i32,
+                closes_at: Option<DateTime<Utc>>,
+                model: Option<String>,
+            }
             let row: Option<Row> = sqlx::query_as(
-                "SELECT p.org_id, p.project_id, pr.name, p.title, p.summary, p.version, p.closes_at, p.generated_by
-                   FROM pages p JOIN projects pr ON pr.org_id = p.org_id AND pr.id = p.project_id
+                "SELECT p.org_id, p.project_id, o.slug AS org_slug, pr.slug AS project_slug, pr.name AS proj,
+                        p.title, p.summary, p.version, p.closes_at, p.generated_by AS model
+                   FROM pages p
+                   JOIN orgs o ON o.id = p.org_id
+                   JOIN projects pr ON pr.org_id = p.org_id AND pr.id = p.project_id
                   WHERE p.id = $1 AND p.deleted_at IS NULL",
             )
             .bind(id)
             .fetch_optional(&mut *db)
             .await?;
-            let Some((org_id, project_id, proj, title, summary, version, closes_at, model)) = row else { return Ok(None) };
+            let Some(Row { org_id, project_id, org_slug, project_slug, proj, title, summary, version, closes_at, model }) = row else {
+                return Ok(None);
+            };
             let cat = if matches!(ev, Ev::PageNotify(_)) { "mcp" } else { "page" };
             let who = actor_name(db, actor).await?;
             let (proj, title) = (cut(&proj, 50), cut(&title, 200));
@@ -624,21 +678,40 @@ async fn render(db: &mut PgConnection, cfg: &Config, actor: Uuid, ev: Ev<'_>) ->
                 _ => unreachable!(),
             };
             lines.push(last);
-            Ok(Some(Msg { org_id, project_id, cat, note: Note { level, title: head, lines, link: format!("{base}/pages/{id}") } }))
+            let link = urls::page_url(base, &org_slug, &project_slug, id);
+            Ok(Some(Msg { org_id, project_id, cat, note: Note { level, title: head, lines, link } }))
         }
         Ev::TaskSubmitted(id) | Ev::TaskReviewed(id) => {
-            // tasks 主键 + pages 主键 + projects 主键
-            type Row = (Uuid, Uuid, Uuid, String, String, String, String, Option<String>, Option<String>);
+            // tasks 主键 + pages 主键 + orgs / projects 主键
+            #[derive(FromRow)]
+            struct Row {
+                org_id: Uuid,
+                project_id: Uuid,
+                page_id: Uuid,
+                org_slug: String,
+                project_slug: String,
+                proj: String,
+                page_title: String,
+                task: String,
+                status: String,
+                note: Option<String>,
+                reason: Option<String>,
+            }
             let row: Option<Row> = sqlx::query_as(
-                "SELECT p.org_id, p.project_id, p.id, pr.name, p.title, t.title, t.status, t.submit_note, t.reject_reason
-                   FROM tasks t JOIN pages p ON p.org_id = t.org_id AND p.id = t.page_id
+                "SELECT p.org_id, p.project_id, p.id AS page_id, o.slug AS org_slug, pr.slug AS project_slug, pr.name AS proj,
+                        p.title AS page_title, t.title AS task, t.status, t.submit_note AS note, t.reject_reason AS reason
+                   FROM tasks t
+                   JOIN pages p ON p.org_id = t.org_id AND p.id = t.page_id
+                   JOIN orgs o ON o.id = p.org_id
                    JOIN projects pr ON pr.org_id = p.org_id AND pr.id = p.project_id
                   WHERE t.id = $1",
             )
             .bind(id)
             .fetch_optional(&mut *db)
             .await?;
-            let Some((org_id, project_id, page_id, proj, page_title, task, status, note, reason)) = row else { return Ok(None) };
+            let Some(Row { org_id, project_id, page_id, org_slug, project_slug, proj, page_title, task, status, note, reason }) = row else {
+                return Ok(None);
+            };
             let who = actor_name(db, actor).await?;
             let (proj, page_title, task) = (cut(&proj, 50), cut(&page_title, 100), cut(&task, 200));
             let mut lines = vec![vec![t(format!("{task}（{page_title}）"))]];
@@ -649,28 +722,47 @@ async fn render(db: &mut PgConnection, cfg: &Config, actor: Uuid, ev: Ev<'_>) ->
             };
             lines.extend(extra);
             lines.push(vec![t(role), t(who)]);
-            Ok(Some(Msg { org_id, project_id, cat: "task_review", note: Note { level, title: head, lines, link: format!("{base}/pages/{page_id}") } }))
+            let link = urls::page_url(base, &org_slug, &project_slug, page_id);
+            Ok(Some(Msg { org_id, project_id, cat: "task_review", note: Note { level, title: head, lines, link } }))
         }
         Ev::ShareRequest(id) => {
-            // share_access_requests 主键 + pages 主键 + projects 主键
-            type Row = (Uuid, Uuid, Uuid, String, String, String, String, String);
+            // share_access_requests 主键 + pages 主键 + orgs / projects 主键
+            #[derive(FromRow)]
+            struct Row {
+                org_id: Uuid,
+                project_id: Uuid,
+                page_id: Uuid,
+                org_slug: String,
+                project_slug: String,
+                proj: String,
+                title: String,
+                email: String,
+                name: String,
+                reason: String,
+            }
             let row: Option<Row> = sqlx::query_as(
-                "SELECT p.org_id, p.project_id, p.id, pr.name, p.title, r.email, r.name, r.reason
-                   FROM share_access_requests r JOIN pages p ON p.org_id = r.org_id AND p.id = r.page_id AND p.deleted_at IS NULL
+                "SELECT p.org_id, p.project_id, p.id AS page_id, o.slug AS org_slug, pr.slug AS project_slug, pr.name AS proj,
+                        p.title, r.email, r.name, r.reason
+                   FROM share_access_requests r
+                   JOIN pages p ON p.org_id = r.org_id AND p.id = r.page_id AND p.deleted_at IS NULL
+                   JOIN orgs o ON o.id = p.org_id
                    JOIN projects pr ON pr.org_id = p.org_id AND pr.id = p.project_id
                   WHERE r.id = $1",
             )
             .bind(id)
             .fetch_optional(&mut *db)
             .await?;
-            let Some((org_id, project_id, page_id, proj, title, email, name, reason)) = row else { return Ok(None) };
+            let Some(Row { org_id, project_id, page_id, org_slug, project_slug, proj, title, email, name, reason }) = row else {
+                return Ok(None);
+            };
             let who = if name.trim().is_empty() { cut(&email, 100) } else { format!("{}（{}）", cut(&name, 50), cut(&email, 100)) };
             let mut lines = vec![vec![t(who), t(" 申请查看《"), t(cut(&title, 200)), t("》")]];
             if !reason.trim().is_empty() {
                 lines.push(vec![t("理由："), t(cut(&reason, 300))]);
             }
             lines.push(vec![t("请到临时链接管理页同意或拒绝")]);
-            let note = Note { level: Level::Info, title: vec![t(format!("{} · 访问申请", cut(&proj, 50)))], lines, link: format!("{base}/pages/{page_id}/links") };
+            let link = urls::page_links_url(base, &org_slug, &project_slug, page_id);
+            let note = Note { level: Level::Info, title: vec![t(format!("{} · 访问申请", cut(&proj, 50)))], lines, link };
             Ok(Some(Msg { org_id, project_id, cat: "share_request", note }))
         }
         Ev::Custom { project_id, title, content, link } => {
@@ -685,7 +777,7 @@ async fn render(db: &mut PgConnection, cfg: &Config, actor: Uuid, ev: Ev<'_>) ->
                 level: Level::Info,
                 title: vec![t(format!("{} · {}", cut(&proj, 50), cut(title, 100)))],
                 lines: vec![vec![Md(content.to_string())], vec![t("来自："), t(who)]],
-                link: link.map(str::to_string).unwrap_or_else(|| format!("{base}/?org={org_slug}&project={slug}")),
+                link: link.map(str::to_string).unwrap_or_else(|| urls::project_url(base, &org_slug, &slug)),
             };
             Ok(Some(Msg { org_id, project_id, cat: "mcp", note }))
         }

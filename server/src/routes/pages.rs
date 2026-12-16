@@ -30,7 +30,9 @@ type J = AppResult<Json<Value>>;
 struct PageListRow {
     id: Uuid,
     org_id: Uuid,
+    org_slug: String,
     project_id: Uuid,
+    project_slug: String,
     title: String,
     kind: String,
     page_type: String,
@@ -61,7 +63,7 @@ struct PageListRow {
 /// $1 = 调用者 user_id
 pub(super) fn page_select() -> String {
     format!(
-        "SELECT p.id, p.org_id, p.project_id, p.title, p.kind, p.page_type, p.generated_by, p.version, p.visibility, p.accept_responses, p.results_visible_to,
+        "SELECT p.id, p.org_id, o.slug AS org_slug, p.project_id, pr.slug AS project_slug, p.title, p.kind, p.page_type, p.generated_by, p.version, p.visibility, p.accept_responses, p.results_visible_to,
                 p.response_seq, p.created_by, u.display_name AS creator_name, p.created_at, p.updated_at, p.closes_at, p.summary, p.highlights,
                 p.closed_at, p.created_by = $1 AS is_creator,
                 COALESCE((SELECT array_agg(pg.group_id ORDER BY pg.group_id) FROM page_groups pg
@@ -132,13 +134,13 @@ pub(super) const VISIBLE: &str = "((role IN ('admin', 'editor') OR ((role IS NOT
 impl PageListRow {
     fn json(&self, public_url: &str) -> Value {
         json!({
-            "id": self.id, "org_id": self.org_id, "project_id": self.project_id,
+            "id": self.id, "org_id": self.org_id, "org_slug": self.org_slug, "project_id": self.project_id, "project_slug": self.project_slug,
             "title": self.title, "kind": self.kind, "version": self.version,
             "page_type": self.page_type, "category": page_category(&self.page_type), "generated_by": self.generated_by,
             "visibility": self.visibility, "group_ids": self.group_ids,
             "accept_responses": self.accept_responses, "results_visible_to": self.results_visible_to,
             "response_count": self.response_seq,
-            "url": format!("{public_url}/pages/{}", self.id),
+            "url": crate::urls::page_url(public_url, &self.org_slug, &self.project_slug, self.id),
             "created_by": brief(self.created_by, &self.creator_name),
             "created_at": ts(&self.created_at), "updated_at": ts(&self.updated_at),
             "can_manage": matches!(self.role.as_deref(), Some("admin" | "editor")),
@@ -263,8 +265,10 @@ struct ActivityRow {
     page_id: Uuid,
     title: String,
     page_type: String,
+    org_slug: String,
     project_id: Uuid,
     project_name: String,
+    project_slug: String,
     actor_name: Option<String>,
     nickname: Option<String>,
     can_view_results: bool,
@@ -295,7 +299,7 @@ pub async fn activity(State(st): State<AppState>, c: Caller, Q(q): Q<ActivityQue
     };
     let page_cols = "x.title, x.page_type, x.project_id, (x.role IN ('admin', 'editor') OR x.results_visible_to = 'viewers') AS can_view_results";
     let sql = format!(
-        "SELECT e.etype, e.at, e.version, e.page_id, e.title, e.page_type, e.project_id, pr.name AS project_name,
+        "SELECT e.etype, e.at, e.version, e.page_id, e.title, e.page_type, mo.slug AS org_slug, e.project_id, pr.name AS project_name, pr.slug AS project_slug,
                 u.display_name AS actor_name, e.nickname, e.can_view_results, e.task_action, e.task_title
            FROM memberships mm
            JOIN orgs mo ON mo.id = mm.org_id AND mo.deleted_at IS NULL
@@ -356,7 +360,12 @@ pub async fn activity(State(st): State<AppState>, c: Caller, Q(q): Q<ActivityQue
             };
             let mut v = json!({
                 "type": r.etype, "at": ts(&r.at), "version": r.version, "actor": actor,
-                "page": { "id": r.page_id, "title": r.title, "page_type": r.page_type, "project": { "id": r.project_id, "name": r.project_name } },
+                "page": {
+                    "id": r.page_id, "title": r.title, "page_type": r.page_type,
+                    "org_slug": r.org_slug,
+                    "url": crate::urls::page_url(&st.cfg.public_url, &r.org_slug, &r.project_slug, r.page_id),
+                    "project": { "id": r.project_id, "name": r.project_name, "slug": r.project_slug }
+                },
             });
             if let (Some(action), Some(title)) = (&r.task_action, &r.task_title) {
                 v["task"] = json!({ "action": action, "title": title });
@@ -1092,14 +1101,23 @@ async fn page_view(st: &AppState, c: &Caller, a: &PageAccess, version: Option<i3
     let share = a.share().map(|l| {
         json!({ "id": l.id, "label": l.label, "expires_at": ts(&l.expires_at), "remaining_uses": l.max_uses.map(|m| (m - l.use_count).max(0)) })
     });
+    let mut project = json!({ "id": p.project_id, "name": p.project_name });
+    let mut org = json!({ "id": p.org_id, "name": p.org_name });
+    let mut page_json = json!({
+        "id": p.id, "title": p.title, "kind": p.kind, "version": p.version,
+        "page_type": p.page_type, "category": page_category(&p.page_type), "generated_by": p.generated_by,
+        "accept_responses": p.accept_responses, "results_visible_to": p.results_visible_to, "updated_at": ts(&p.updated_at),
+        "closes_at": ts_opt(&p.closes_at), "closed_at": ts_opt(&p.closed_at), "summary": p.summary, "highlights": p.highlights,
+    });
+    if a.share().is_none() {
+        project["slug"] = json!(p.project_slug);
+        org["slug"] = json!(p.org_slug);
+        page_json["url"] = json!(crate::urls::page_url(&st.cfg.public_url, &p.org_slug, &p.project_slug, p.id));
+    }
+    page_json["project"] = project;
+    page_json["org"] = org;
     Ok(Json(json!({
-        "page": {
-            "id": p.id, "title": p.title, "kind": p.kind, "version": p.version,
-            "page_type": p.page_type, "category": page_category(&p.page_type), "generated_by": p.generated_by,
-            "accept_responses": p.accept_responses, "results_visible_to": p.results_visible_to, "updated_at": ts(&p.updated_at),
-            "closes_at": ts_opt(&p.closes_at), "closed_at": ts_opt(&p.closed_at), "summary": p.summary, "highlights": p.highlights,
-            "project": { "id": p.project_id, "name": p.project_name }, "org": { "id": p.org_id, "name": p.org_name },
-        },
+        "page": page_json,
         "content": content,
         "viewer": viewer,
         "can_submit": block_reason.is_none(),

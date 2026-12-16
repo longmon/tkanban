@@ -17,7 +17,8 @@ use crate::{
     error::{AppError, AppResult, JsonBody, P, Q, unique_violation},
     ratelimit::HOUR,
     util::{
-        PageQuery, email_field, hash_password, like_prefix, new_id, paginate, password_field, random_token, slug_field, text_field, time_cursor, ts, username_field,
+        PageQuery, email_field, hash_password, like_prefix, new_id, org_slug_field, paginate, password_field, project_slug_field, random_token,
+        text_field, time_cursor, ts, username_field,
     },
 };
 
@@ -61,7 +62,7 @@ pub struct CreateOrgReq {
 pub async fn create_org(State(st): State<AppState>, c: Caller, JsonBody(r): JsonBody<CreateOrgReq>) -> AppResult<(StatusCode, Json<Value>)> {
     let uid = c.session_user()?;
     let name = text_field("name", &r.name, 1, 100)?;
-    let slug = slug_field(&r.slug)?;
+    let slug = org_slug_field(&r.slug)?;
     let id = new_id();
     let mut tx = st.db.begin().await?;
     sqlx::query("INSERT INTO orgs (id, name, slug, created_by) VALUES ($1, $2, $3, $4)")
@@ -94,7 +95,7 @@ pub async fn update_org(State(st): State<AppState>, c: Caller, P(org_id): P<Uuid
     let ctx = require_org(&st.db, &c, org_id, OrgRole::Admin, Allow::Session).await?;
     require_any(&[r.name.is_some(), r.slug.is_some()])?;
     let name = r.name.as_deref().map(|n| text_field("name", n, 1, 100)).transpose()?;
-    let slug = r.slug.as_deref().map(slug_field).transpose()?;
+    let slug = r.slug.as_deref().map(org_slug_field).transpose()?;
     let mut tx = st.db.begin().await?;
     sqlx::query("UPDATE orgs SET name = COALESCE($2, name), slug = COALESCE($3, slug), updated_at = now() WHERE id = $1 AND deleted_at IS NULL")
         .bind(ctx.org_id())
@@ -627,7 +628,7 @@ pub async fn create_project(State(st): State<AppState>, c: Caller, P(org_id): P<
         return Err(AppError::new(StatusCode::FORBIDDEN, "project_scoped_token", "限定了项目的令牌不能创建项目，请使用不限项目的令牌"));
     }
     let name = text_field("name", r.name.as_deref().unwrap_or(""), 1, 100)?;
-    let slug = slug_field(r.slug.as_deref().unwrap_or(""))?;
+    let slug = project_slug_field(r.slug.as_deref().unwrap_or(""))?;
     let desc = description(r.description.as_deref())?.unwrap_or_default();
     let id = new_id();
     let mut tx = st.db.begin().await?;
@@ -661,7 +662,7 @@ pub async fn update_project(State(st): State<AppState>, c: Caller, P(id): P<Uuid
     let ctx = require_project(&st.db, &c, id, ProjectRole::Admin, Allow::Session).await?;
     require_any(&[r.name.is_some(), r.slug.is_some(), r.description.is_some()])?;
     let name = r.name.as_deref().map(|n| text_field("name", n, 1, 100)).transpose()?;
-    let slug = r.slug.as_deref().map(slug_field).transpose()?;
+    let slug = r.slug.as_deref().map(project_slug_field).transpose()?;
     let desc = description(r.description.as_deref())?;
     let mut tx = st.db.begin().await?;
     sqlx::query(

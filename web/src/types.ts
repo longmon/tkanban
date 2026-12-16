@@ -31,6 +31,7 @@ export type Page = {
   visibility: Visibility; group_ids: string[];
   accept_responses: boolean; results_visible_to: "managers" | "viewers";
   response_count: number; url: string;
+  org_slug?: string; project_slug?: string;
   created_by: UserBrief; created_at: string; updated_at: string;
   can_manage: boolean;
   /** 当前用户是否已提交过（后端未返回时按 false） */
@@ -79,14 +80,14 @@ export type ReqFile = {
   id: string; name: string; content_type: string; size: number; sha256: string; uploaded_by: UserBrief; created_at: string;
   download_url: string; inline_url: string | null; can_delete: boolean;
 };
-export type ReqLink = { page_id: string; stage_id: string | null; visible: true; title: string; page_type: PageType; summary: string | null; url: string; linked_at: string; closed_at: string | null; updated_at: string }
+export type ReqLink = { page_id: string; stage_id: string | null; visible: true; title: string; page_type: PageType; summary: string | null; url: string; org_slug?: string; project_slug?: string; linked_at: string; closed_at: string | null; updated_at: string }
   | { page_id: string; stage_id: string | null; visible: false; linked_at: string };
 export type Requirement = {
   type: { id: string; name: string; prefix: string; builtin: ItemTypeBuiltin | null; default_stages: string[] };
   stages: Stage[]; current_stage_id: string | null;
   comments_count: number; severity: BugSeverity | null; source: BugSource; env: BugEnv | null; bug_status: BugStatus | null;
   id: string; number: number; code: string; title: string; url: string;
-  org: { id: string; name: string; slug: string }; project: { id: string; name: string };
+  org: { id: string; name: string; slug: string }; project: { id: string; name: string; slug?: string };
   /** 关联项目（不含主项目 project）：只含我能看到的；看不到的只给个数 */
   linked_projects: { id: string; name: string }[]; linked_projects_hidden: number;
   status: ReqStatus; priority: string | null; due_at: string | null; body: string; visibility: Visibility;
@@ -140,7 +141,7 @@ export type Notification = {
   id: string; kind: "mention" | "responses" | "comment" | "comment_mention" | "assigned";
   /** 最近的登录用户行为人（最多 3 个，最新在前）；提交提醒在我看不到结果时为空 */
   actors: UserBrief[]; count: number; guest_count: number; note: string | null; updated_at: string; read_at: string | null; read: boolean;
-  page: { id: string; title: string; page_type: string; category: string; accept_responses: boolean; closes_at: string | null; my_submitted: boolean; project: { id: string; name: string } };
+  page: { id: string; title: string; page_type: string; category: string; accept_responses: boolean; closes_at: string | null; my_submitted: boolean; org_slug?: string; url?: string; project: { id: string; name: string; slug?: string } };
 };
 /** user_id：响应所属的登录身份（前端据此丢弃别的标签页换账号后返回的响应）；unread_mentions 在翻后续页时为 null */
 export type NotificationList = Paged<Notification> & { unread_mentions: number | null; user_id: string };
@@ -149,7 +150,7 @@ export type Activity = {
   type: "published" | "updated" | "submitted" | "task" | "closed"; at: string; version: number;
   /** type=task：任务状态变化（started/submitted/approved/rejected） */
   task?: { action: string; title: string };
-  page: { id: string; title: string; page_type: PageType; project: { id: string; name: string } };
+  page: { id: string; title: string; page_type: PageType; org_slug?: string; url?: string; project: { id: string; name: string; slug?: string } };
   actor: { kind: "user" | "anonymous"; name: string } | null;
 };
 /** GET /api/me/projects（跨组织，不分页） */
@@ -210,7 +211,8 @@ export type PageView = {
     id: string; title: string; kind: PageKind; version: number;
     page_type: PageType; category: PageCategory; generated_by: string | null;
     accept_responses: boolean; results_visible_to: "managers" | "viewers"; updated_at: string;
-    project: { id: string; name: string }; org: { id: string; name: string };
+    url?: string;
+    project: { id: string; name: string; slug?: string }; org: { id: string; name: string; slug?: string };
     closes_at?: string | null; summary?: string | null; highlights?: Highlight[] | null;
     /** 已关闭时间（非空 = 已关闭；只有发布者与项目管理员能看到这种页面） */
     closed_at?: string | null;
@@ -301,6 +303,7 @@ export type BugBrief = {
   id: string; project_id: string; no: number; key: string; title: string; severity: BugSeverity; status: BugStatus;
   source: BugSource; reporter: BugUser; assignees: BugUser[]; branch: string | null; commit_hash: string | null;
   comments_count: number; files_count: number; created_at: string; updated_at: string;
+  org_slug?: string; project_slug?: string; url?: string;
 };
 export type BugFile = { id: string; name: string; size: number; mime: string; created_at: string; url: string; inline_url: string | null; uploaded_by: string };
 /** 我的 Bug（GET /me/bugs）列表项多带所属项目 */
@@ -308,7 +311,10 @@ export type MyBug = BugBrief & { project: { id: string; name: string; slug: stri
 export type BugCounts = { open: number; in_progress: number; fixed: number; closed: number; critical_open: number };
 /** GET /me/bugs/summary：open = 待处理 + 处理中；assigned_critical = 指派给我的致命未解决数 */
 export type BugSummary = { assigned_open: number; assigned_critical: number; reported_open: number; by_project: Record<string, { open: number; critical: number }> };
-export type Bug = BugBrief & { description: string; env: BugEnv | null; files: BugFile[]; project_name: string; can_edit: boolean; kb_entry?: KbBrief | null };
+export type Bug = BugBrief & {
+  description: string; env: BugEnv | null; files: BugFile[]; project_name: string; can_edit: boolean; kb_entry?: KbBrief | null;
+  project?: { id: string; name: string; slug?: string; org_slug?: string };
+};
 export type ItemComment = { id: string; author: BugUser; body: string; env: BugEnv | null; source: BugSource; created_at: string };
 export type BugComment = ItemComment;
 export type BugEvent = { id: string; actor: BugUser | null; action: string; detail: Record<string, unknown> | null; created_at: string };
@@ -365,7 +371,7 @@ export type StatsDetail = {
   by_project: { id: string; pages: number; members: number }[];
   backlog: {
     age: { bucket: "lt7" | "7_14" | "14_30" | "30_90" | "gt90"; stories: number; bugs: number }[];
-    oldest: { kind: "story" | "bug"; id: string; no: number; title: string; project_id: string; severity: BugSeverity | null; age_days: number }[];
+    oldest: { kind: "story" | "bug"; id: string; no: number; title: string; project_id: string; project_slug?: string; severity: BugSeverity | null; age_days: number }[];
   } | null;
   activity: { days: { date: string; n: number }[]; active_days: number } | null;
 };
@@ -375,9 +381,10 @@ export type KbSourceType = "story" | "bug" | "page" | "submitted";
 export type KbStatus = "pending" | "ready" | "failed" | "manual";
 export type KbEntry = {
   id: string;
-  org: { id: string; name: string };
-  project: { id: string; name: string } | null;
-  source: { type: KbSourceType; id: string; label: string | null };
+  org: { id: string; name: string; slug?: string };
+  project: { id: string; name: string; slug?: string } | null;
+  source: { type: KbSourceType; id: string; label: string | null; url?: string; org_slug?: string; project_slug?: string };
+  url?: string;
   title: string; summary: string; tags: string[]; status: KbStatus;
   model: string | null; error: string | null; attempts: number;
   created_by: UserBrief | null; edited_by: UserBrief | null;
@@ -448,3 +455,41 @@ export interface BatchKbRes {
   processed_ids: string[];
   updated_count: number;
 }
+
+/** 个人收藏夹（GET /me/favorites 与 GET /me/favorites/ids） */
+export type FavoriteKind = "doc" | "story" | "bug";
+export type FavoriteCounts = { all: number; doc: number; story: number; bug: number };
+export type FavoritePageSummary = {
+  id: string;
+  org_id: string;
+  project_id: string;
+  title: string;
+  kind: PageKind;
+  page_type: PageType;
+  category: PageCategory;
+  generated_by: string | null;
+  closed_at: string | null;
+  updated_at: string;
+  created_at: string;
+  created_by: UserBrief;
+  summary: string | null;
+  task_stats: TaskStats | null;
+  story: ReqBrief | null;
+  url?: string;
+};
+export type FavoriteItem = {
+  page_id: string;
+  kind: FavoriteKind;
+  favorited_at: string;
+  org: { id: string; name: string; slug: string };
+  project: { id: string; name: string; slug: string };
+  page: FavoritePageSummary;
+};
+export type FavoriteList = Paged<FavoriteItem> & {
+  counts: FavoriteCounts;
+  user_id: string;
+};
+export type FavoriteIds = {
+  items: string[];
+  user_id: string;
+};

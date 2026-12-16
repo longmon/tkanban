@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { get, post, qs } from "../api";
 import { Link, navigate } from "../router";
 import { ErrorBox, Field, Notice, Page, PageHeader, toast, useAction, useLoad, useMyProjects, NativeSelect } from "../ui";
-import { KB_PATH, moduleHref, useOrg, useScope } from "../nav";
+import { kbDetailHref, kbHref, useOrg, useScope } from "../nav";
 import type { KbEntry, KbList } from "../types";
 import { ACCEPT, byteLen as bytes, clip, fileToText, ImportError, MAX_CONTENT_BYTES as MAX } from "../lib/file-text";
 
@@ -30,7 +30,7 @@ export function KbAdd() {
   const a = useAction();
   const meta = useLoad(() => (org ? get<KbList>(`/kb${qs({ org_id: org.id, limit: 1 })}`) : Promise.resolve(null)), [org?.id]);
   useEffect(() => () => abort.current?.abort(), []);
-  const back = moduleHref(KB_PATH, project ?? null, "", org);
+  const back = kbHref(org?.slug, project?.slug);
 
   const tagList = tags.split(/[,，\s]+/).map((t) => t.trim()).filter(Boolean);
   const tagError = tagList.length > 10 ? "标签最多 10 个" : tagList.some((t) => [...t].length > 20) ? "每个标签最多 20 个字" : null;
@@ -75,7 +75,8 @@ export function KbAdd() {
       const body = { title: title.trim(), content, tags: tagList.length ? tagList : undefined, ...(scope === "org" ? { org_id: org.id } : { project_id: scope }) };
       const entry = await post<KbEntry>("/kb", body);
       toast.ok(meta.data?.enabled === false ? "已提交，只保存了原文（未启用知识库提炼）" : "已提交，正在提炼");
-      navigate(`${KB_PATH}/${entry.id}`);
+      const targetProjSlug = entry.project?.slug ?? (scope === "org" ? null : projects.find((p) => p.id === scope)?.slug ?? null);
+      navigate(kbDetailHref(entry.org?.slug ?? org.slug, targetProjSlug, entry.id));
     });
   };
 

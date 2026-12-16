@@ -115,7 +115,7 @@ async fn username_only_member_everywhere() {
     let sa = superadmin(&h).await;
     let owner = register(&h, "owner@example.com").await;
     set_mode(&h, &sa, "username").await;
-    let org = create_org(&h, &owner, "o").await;
+    let org = create_org(&h, &owner, "o1").await;
     let proj = create_project(&h, &owner, &org, "p").await;
     let bob = reg_username(&h, "bob").await;
 
@@ -172,7 +172,7 @@ async fn admins_create_username_accounts() {
     let h = H::new().await;
     let sa = superadmin(&h).await;
     let owner = register(&h, "owner@example.com").await;
-    let org = create_org(&h, &owner, "o").await;
+    let org = create_org(&h, &owner, "o1").await;
 
     // 组织管理员：只填用户名；都不填 400；用户名冲突 409
     let r = h.req(&owner, "POST", &format!("/api/orgs/{org}/members/accounts"), Some(json!({ "display_name": "X", "role": "member" }))).await;

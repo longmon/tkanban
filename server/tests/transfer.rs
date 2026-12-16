@@ -1887,3 +1887,87 @@ async fn s8_no_project_story_and_bug_creation_guardrails() {
     assert_eq!((r_bug_no_proj.status, r_bug_no_proj.code().as_str()), (400, "validation_failed"));
     assert!(s(&r_bug_no_proj.json()["error"]["details"]["fields"]["project_id"]).contains("Bug 必须归属项目，请先创建项目"));
 }
+
+#[tokio::test]
+async fn transfer_reserved_slugs_legacy_and_post_transfer_urls() {
+    let h = H::new().await;
+    let owner = register(&h, "owner@example.com").await;
+    let org_a = create_org_named(&h, &owner, "Source", "src-org").await;
+    let org_b = create_org_named(&h, &owner, "Target", "dst-org").await;
+    let proj = create_project_named(&h, &owner, &org_a, "App", "app-one").await;
+    let proj2 = create_project_named(&h, &owner, &org_a, "App2", "app-two").await;
+
+    let doc_id = publish(&h, &owner, &proj, "project", &[]).await;
+    let story = create_story(&h, &owner, &proj, "转移后路径", json!({ "body": "x" })).await;
+    let story_id = s(&story["id"]);
+    let bug = create_bug(&h, &owner, &proj, json!({ "title": "转移Bug" })).await;
+    let bug_id = s(&bug["id"]);
+
+    // 单项目转移与批量转移指定保留词 new_slug / slug_overrides 时必须 400
+    for bad in ["manage", "edit", "bugs", "stories", "results"] {
+        let r = h
+            .req(&owner, "POST", &format!("/api/projects/{proj}/transfer"), Some(json!({ "target_org_id": org_b, "new_slug": bad })))
+            .await;
+        assert_eq!((r.status, r.code()), (400, "validation_failed".into()), "transfer new_slug={bad}");
+        assert_eq!(r.json()["error"]["details"]["fields"]["slug"], "该标识为系统保留路径，请换一个");
+
+        let rb = h
+            .req(
+                &owner,
+                "POST",
+                &format!("/api/orgs/{org_a}/projects/batch"),
+                Some(json!({
+                    "action": "transfer",
+                    "project_ids": [proj],
+                    "target_org_id": org_b,
+                    "slug_overrides": { proj.clone(): bad }
+                })),
+            )
+            .await;
+        assert_eq!((rb.status, rb.code()), (400, "validation_failed".into()), "batch override={bad}");
+    }
+
+    // 执行单项目转移到 org_b 并改名为 moved-app
+    h.req(
+        &owner,
+        "POST",
+        &format!("/api/projects/{proj}/transfer"),
+        Some(json!({ "target_org_id": org_b, "new_slug": "moved-app" })),
+    )
+    .await
+    .ok(200);
+
+    // 转移后所有资源 URL 和 slug 反映目标工作区与新项目 slug
+    let p_get = h.req(&owner, "GET", &format!("/api/pages/{doc_id}"), None).await.ok(200);
+    assert_eq!((p_get["org_slug"].as_str(), p_get["project_slug"].as_str()), (Some("dst-org"), Some("moved-app")));
+    assert_eq!(p_get["url"], format!("{PUBLIC}/dst-org/moved-app/{doc_id}"));
+
+    let p_view = h.req(&owner, "GET", &format!("/api/pages/{doc_id}/view"), None).await.ok(200);
+    assert_eq!(p_view["page"]["org"]["slug"], "dst-org");
+    assert_eq!(p_view["page"]["project"]["slug"], "moved-app");
+    assert_eq!(p_view["page"]["url"], format!("{PUBLIC}/dst-org/moved-app/{doc_id}"));
+
+    let st_get = h.req(&owner, "GET", &format!("/api/stories/{story_id}"), None).await.ok(200);
+    assert_eq!(st_get["project"]["slug"], "moved-app");
+    assert_eq!(st_get["url"], format!("{PUBLIC}/dst-org/moved-app/{story_id}"));
+
+    let bg_get = h.req(&owner, "GET", &format!("/api/bugs/{bug_id}"), None).await.ok(200);
+    assert_eq!((bg_get["org_slug"].as_str(), bg_get["project_slug"].as_str()), (Some("dst-org"), Some("moved-app")));
+    assert_eq!(bg_get["url"], format!("{PUBLIC}/dst-org/moved-app/{bug_id}"));
+
+    // 存量历史保留词项目 slug：未传 new_slug 且目标区无冲突时允许原样迁入；冲突时建议 slug 不得命中保留词
+    sqlx::query("UPDATE projects SET slug = 'manage' WHERE id = $1::uuid").bind(&proj2).execute(&h.db).await.unwrap();
+    h.req(&owner, "POST", &format!("/api/projects/{proj2}/transfer"), Some(json!({ "target_org_id": org_b })))
+        .await
+        .ok(200);
+    let proj3 = create_project_named(&h, &owner, &org_a, "App3", "legacy-3").await;
+    sqlx::query("UPDATE projects SET slug = 'manage' WHERE id = $1::uuid").bind(&proj3).execute(&h.db).await.unwrap();
+    let dry = h
+        .req(&owner, "POST", &format!("/api/projects/{proj3}/transfer"), Some(json!({ "target_org_id": org_b, "dry_run": true })))
+        .await
+        .ok(200);
+    assert_eq!(dry["impact"]["slug_conflict"], true);
+    let suggested = s(&dry["impact"]["suggested_slug"]);
+    assert!(!relay::util::RESERVED_PROJECT_SLUGS.contains(&suggested.as_str()));
+    assert!(relay::util::project_slug_field(&suggested).is_ok());
+}

@@ -15,7 +15,7 @@ import { useSummary } from "../lib/summary";
 import { isTodo, reqChip } from "../lib/todo";
 import { ProgressRow, Spark, type TableData } from "../components/dash-charts";
 import { ModuleMark } from "../shell";
-import { moduleHref, STATS_PATH, useOrg, useScope, type ModuleKey } from "../nav";
+import { moduleHref, orgManageHref, pageHref, projectHref, STATS_PATH, useOrg, useScope, type ModuleKey } from "../nav";
 import { isAdmin, NewProjectDialog } from "./org";
 import { ProjectPage } from "./project";
 import type { MyBug, MyProject, Notification, Page, Paged, Stats, StatsBucket, StatsRange } from "../types";
@@ -113,9 +113,9 @@ function WorkspaceHub() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          <Link to={`/o/${org.slug}?tab=members`} className={GHOST_CAPSULE}>成员与权限</Link>
-          <Link to={`/o/${org.slug}?tab=groups`} className={GHOST_CAPSULE}>职能群组</Link>
-          <Link to={`/o/${org.slug}?tab=projects`} className={GHOST_CAPSULE}>批量转移</Link>
+          <Link to={orgManageHref(org.slug, "members")} className={GHOST_CAPSULE}>成员与权限</Link>
+          <Link to={orgManageHref(org.slug, "groups")} className={GHOST_CAPSULE}>职能群组</Link>
+          <Link to={orgManageHref(org.slug, "projects")} className={GHOST_CAPSULE}>批量转移</Link>
           {admin && <IslandButton label="新建项目" onClick={() => setCreating(true)} className="ml-1" />}
         </div>
       </header>
@@ -162,8 +162,8 @@ function WorkspaceHub() {
                 const docsHref = moduleHref("/board", p, "", org);
                 const storiesHref = moduleHref("/stories", p, "", org);
                 const bugsHref = moduleHref("/bugs", p, "", org);
-                const membersHref = moduleHref("/", p, "tab=members", org);
-                const overviewHref = moduleHref("/", p, "", org);
+                const membersHref = projectHref(org.slug, p.slug, "tab=members");
+                const overviewHref = projectHref(org.slug, p.slug);
                 const hasCritical = !!c && c.bugs_critical > 0;
                 const hero = i === 0;
                 const spanCls = hero
@@ -515,21 +515,23 @@ type TodoItem = { key: string; k: ModuleKey; to: string; code?: string; title: s
  *  排序：致命 Bug 与已过期 → 2 天内截止 → 其余页面 → 非致命 Bug；同档按截止时间 */
 function useTodoItems(projectId: string | undefined, feed: Feed, projName: (id: string) => string | undefined, now: number): { items: TodoItem[] | null; error: unknown } {
   const org = useOrg();
+  const { projects } = useScope();
   const bugs = useLoad(() => (org ? get<Paged<MyBug>>(`/me/bugs${qs({ scope: "assigned", org_id: org.id, project_id: projectId, limit: 10 })}`) : Promise.resolve(null)), [org?.id, projectId]);
   // 最近页面或 /me/bugs 失败：交给调用方显示错误，不再一直骨架屏
   const error = feed.error ?? bugs.error;
   if (!org || error || !feed.loaded || !bugs.data) return { items: null, error };
   const where = (name: string | undefined, s: string) => (name ? `${name} · ${s}` : s);
   const out: TodoItem[] = bugs.data.items.filter((b) => (!projectId || b.project_id === projectId) && (b.status === "open" || b.status === "in_progress")).map((b) => ({
-    key: b.id, k: 3 as ModuleKey, to: `/pages/${b.id}`, code: b.key, title: b.title, meta: where(projectId ? undefined : b.project.name, BUG_STATUS_LABEL[b.status]),
+    key: b.id, k: 3 as ModuleKey, to: pageHref(b.org_slug ?? b.project?.org_slug ?? org.slug, b.project_slug ?? b.project?.slug, b.id), code: b.key, title: b.title, meta: where(projectId ? undefined : b.project.name, BUG_STATUS_LABEL[b.status]),
     due: BUG_SEVERITY_LABEL[b.severity], hot: b.severity === "critical", act: "处理", rank: b.severity === "critical" ? 0 : 3, end: Infinity,
   }));
   for (const p of feed.items.filter((p) => p.org_id === org.id && isTodo(p, now))) {
     const at = p.closes_at ?? p.story?.due_at ?? null;
     const end = at ? new Date(at).getTime() : Infinity;
     const late = end < now, soon = end - now < 2 * 864e5;
+    const projSlug = p.project_slug ?? projects.find((x) => x.id === p.project_id)?.slug;
     out.push({
-      key: p.id, k: p.story ? 2 : 1, to: `/pages/${p.id}`, code: p.story?.code, title: p.title,
+      key: p.id, k: p.story ? 2 : 1, to: pageHref(p.org_slug ?? org.slug, projSlug, p.id), code: p.story?.code, title: p.title,
       meta: where(projName(p.project_id), p.story ? reqChip(p) : p.task_stats ? "任务树" : p.page_type === "vote" ? "投票" : "表单"),
       due: at ? `${fmtDue(at, new Date(now))} ${late ? "已过期" : "截止"}` : "不限截止", hot: soon,
       act: p.story ? (!p.story.claimed ? "认领" : p.story.at_last_stage ? "确认完成" : "处理") : p.task_stats ? "处理" : p.page_type === "vote" ? "投票" : "填写",
@@ -670,6 +672,8 @@ function WorkspaceFollowUps({ orgId, feed, projName }: { orgId: string; feed: Fe
 
 /** 最近发布或更新的项目文档页面（不含需求、不含已关闭） */
 function LatestBoard({ items, error, projName, more }: { items: Page[] | null; error: unknown; projName: (id: string) => string | undefined; more: string }) {
+  const org = useOrg();
+  const { projects } = useScope();
   const now = new Date();
   const list = items?.filter((p) => !p.closed_at).sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 10);
   return (
@@ -680,15 +684,18 @@ function LatestBoard({ items, error, projName, more }: { items: Page[] | null; e
         : !list.length ? <PanelEmpty>还没有页面。agent 通过 MCP 发布后会出现在这里。</PanelEmpty>
         : (
           <ul className="-mx-2 grid gap-0.5">
-            {list.map((p) => (
+            {list.map((p) => {
+              const projSlug = p.project_slug ?? projects.find((x) => x.id === p.project_id)?.slug;
+              return (
               <li key={p.id}>
-                <Link to={`/pages/${p.id}`} className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3", rowCls)}>
+                <Link to={pageHref(p.org_slug ?? org?.slug, projSlug, p.id)} className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3", rowCls)}>
                   <span className="truncate text-[14px] font-medium">{p.title}</span>
                   <span className="text-[12px] whitespace-nowrap text-faint tabular-nums">{fmtRel(p.updated_at, now)}</span>
                   <small className="col-span-2 truncate text-[12px] text-faint">{[PAGE_TYPE_LABEL[p.page_type] ?? p.page_type, projName(p.project_id), p.version > 1 && `第 ${p.version} 版`].filter(Boolean).join(" · ")}</small>
                 </Link>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
     </Panel>
@@ -734,8 +741,10 @@ function MyProjects({ projects, pages }: { projects: MyProject[]; pages: Page[] 
 const askOf = (p: Notification["page"]) => (p.category === "collect" && p.accept_responses ? (p.page_type === "vote" ? "投票" : "填写") : "查看");
 
 /** 一条提醒的主句、补充、按钮。访客（匿名 / 临时链接）只给数量，不给昵称 */
-function describeNotif(n: Notification) {
+function describeNotif(n: Notification, fallbackOrgSlug?: string, fallbackProjSlug?: string) {
   const t = <b className="font-semibold">《{n.page.title}》</b>;
+  const orgSlug = n.page.org_slug ?? fallbackOrgSlug;
+  const projSlug = n.page.project?.slug ?? fallbackProjSlug;
   if (n.kind === "responses") {
     const named = n.count - n.guest_count;
     const names = n.actors.map((a) => a.display_name);
@@ -743,11 +752,11 @@ function describeNotif(n: Notification) {
     return {
       line: <>{who}{n.page.page_type === "vote" ? "投了" : "填了"}{t}</>,
       extra: named > 0 && n.guest_count > 0 ? `另有 ${n.guest_count} 位访客（匿名或临时链接）` : undefined,
-      act: "看结果", to: `/pages/${n.page.id}?panel=results`,
+      act: "看结果", to: pageHref(orgSlug, projSlug, n.page.id, "panel=results"),
     };
   }
   const who = n.actors.map((a) => a.display_name).join("、") || "有人";
-  return { line: <>{who} @ 你：请{askOf(n.page)}{t}</>, extra: undefined, act: n.page.my_submitted ? "查看" : askOf(n.page), to: `/pages/${n.page.id}` };
+  return { line: <>{who} @ 你：请{askOf(n.page)}{t}</>, extra: undefined, act: n.page.my_submitted ? "查看" : askOf(n.page), to: pageHref(orgSlug, projSlug, n.page.id) };
 }
 
 /** 第一页刷新后最多重验几页附页（再多的折叠掉，用户需要时再「加载更多」），限制轮询开销 */
@@ -818,7 +827,10 @@ function useNotifList(mentions: boolean) {
 }
 
 function NotifRow({ n, now, onRead }: { n: Notification; now: Date; onRead?: (id: string) => void }) {
-  const d = describeNotif(n);
+  const org = useOrg();
+  const { projects } = useScope();
+  const fallbackProjSlug = projects.find((p) => p.id === n.page.project?.id)?.slug;
+  const d = describeNotif(n, org?.slug, fallbackProjSlug);
   const actor = n.actors[0]?.display_name;
   return (
     <li className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-start gap-3 rounded-[14px] px-3 py-2.5 transition-colors hover:bg-background/85 dark:hover:bg-white/[0.04] max-sm:gap-2.5" data-notif={n.kind} data-read={n.read || undefined}>

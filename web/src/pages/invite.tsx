@@ -1,6 +1,7 @@
 // 接受邀请（api.md §5）
 import { Button } from "@/components/ui/button";
 import { ApiError, get, post } from "../api";
+import { orgHref, projectHref } from "../nav";
 import { Link, navigate } from "../router";
 import { AuthCard, ErrorBox, fmtTime, Loading, Notice, Page, ROLE_LABEL, useAction, useLoad, useSession } from "../ui";
 import { loginName, type Group, type InvitePreview, type Org, type Project } from "../types";
@@ -28,7 +29,7 @@ export function AcceptInvite({ token }: { token: string }) {
         `/invites/by-token/${encodeURIComponent(token)}/accept`, {},
       );
       await refresh();
-      navigate(r.project ? `/o/${r.org.slug}/p/${r.project.slug}` : `/o/${r.org.slug}`, true);
+      navigate(r.project ? projectHref(r.org.slug, r.project.slug) : orgHref(r.org.slug), true);
     });
   const code = a.error instanceof ApiError ? a.error.code : "";
 

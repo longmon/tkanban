@@ -1,6 +1,11 @@
 // 极简路由：history API + useSyncExternalStore，路径见 api.md §13
-import { useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from "react";
+import { useEffect, useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
+
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isUuid = (s: string): boolean => UUID_RE.test(s);
+export const SLUG_RE = /^[a-z0-9](-?[a-z0-9]){0,39}$/;
+export const isValidSlug = (s: string): boolean => s.length <= 40 && SLUG_RE.test(s);
 
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
@@ -80,15 +85,76 @@ export function Link({ to, onClick, viewTransition, ...rest }: AnchorHTMLAttribu
   return <a href={to} onClick={click} {...rest} />;
 }
 
-/** "/pages/:id" 匹配 "/pages/abc" → { id: "abc" } */
+export interface CanonicalPathOptions {
+  /** 显式替换 query 字符串（可带或不带 `?`；传 `""` 清空）；不传时保留当前 `location.search` */
+  replaceSearch?: string;
+  /** 从当前 `location.search` 中移除的查询参数名（如 `["org", "project"]`） */
+  stripParams?: string[];
+}
+
+/** 静默规范化地址栏路径（使用 replaceState 保留历史栈，并触发路由订阅刷新） */
+export function useCanonicalPath(
+  targetPath: string | null | undefined,
+  options?: CanonicalPathOptions | string[],
+) {
+  const stripParams = Array.isArray(options) ? options : options?.stripParams;
+  const replaceSearch = Array.isArray(options) ? undefined : options?.replaceSearch;
+  const stripKey = stripParams?.join("\0") ?? "";
+  useEffect(() => {
+    if (!targetPath) return;
+    const [rawPath, inlineSearch] = targetPath.split("?");
+    const curPath = location.pathname.replace(/\/+$/, "") || "/";
+    const normPath = rawPath.replace(/\/+$/, "") || "/";
+    let nextSearch = location.search;
+    if (replaceSearch !== undefined) {
+      nextSearch = replaceSearch ? (replaceSearch.startsWith("?") ? replaceSearch : `?${replaceSearch}`) : "";
+    } else if (inlineSearch !== undefined) {
+      nextSearch = inlineSearch ? `?${inlineSearch}` : "";
+    } else if (stripParams && stripParams.length > 0 && location.search) {
+      const sp = new URLSearchParams(location.search);
+      let changed = false;
+      for (const k of stripParams) {
+        if (sp.has(k)) {
+          sp.delete(k);
+          changed = true;
+        }
+      }
+      if (changed) {
+        const s = sp.toString();
+        nextSearch = s ? `?${s}` : "";
+      }
+    }
+    if (curPath !== normPath || nextSearch !== location.search) {
+      history.replaceState(history.state, "", normPath + nextSearch + location.hash);
+      emit();
+    }
+  }, [targetPath, replaceSearch, stripKey]);
+}
+
+/** "/pages/:id" 匹配 "/pages/abc" → { id: "abc" }；支持 ":id(uuid)" 与 ":org(slug)" 约束 */
 export function match(pattern: string, path: string): Record<string, string> | null {
   const p = pattern.split("/"), s = path.split("/");
   if (p.length !== s.length) return null;
   const out: Record<string, string> = {};
   for (let i = 0; i < p.length; i++) {
     if (p[i].startsWith(":")) {
-      if (!s[i]) return null;
-      out[p[i].slice(1)] = decodeURIComponent(s[i]);
+      const m = p[i].match(/^:([^(]+?)(?:\(([^)]+)\))?$/);
+      if (!m || !s[i]) return null;
+      const [, name, kind] = m;
+      let val: string;
+      try {
+        val = decodeURIComponent(s[i]);
+      } catch {
+        return null;
+      }
+      if (kind === "uuid") {
+        if (!isUuid(val)) return null;
+      } else if (kind === "slug" || (!kind && (name === "org" || name === "project"))) {
+        if (!isValidSlug(val)) return null;
+      } else if (kind) {
+        return null;
+      }
+      out[name] = val;
     } else if (p[i] !== s[i]) return null;
   }
   return out;

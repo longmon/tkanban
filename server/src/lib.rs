@@ -12,6 +12,7 @@ pub mod notify;
 pub mod ratelimit;
 pub mod routes;
 pub mod storage;
+pub mod urls;
 pub mod usage;
 pub mod util;
 

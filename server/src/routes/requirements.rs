@@ -19,7 +19,7 @@ use crate::{
 
 type J = AppResult<Json<Value>>;
 
-type LinkedPageRow = (Uuid, String, String, Option<String>, Option<DateTime<Utc>>, DateTime<Utc>);
+type LinkedPageRow = (Uuid, String, String, Option<String>, Option<DateTime<Utc>>, DateTime<Utc>, String, String);
 type RequirementEventRow = (Uuid, String, Option<String>, Option<String>, Option<String>, Option<Value>, DateTime<Utc>, Option<Uuid>, Option<String>, Option<Uuid>);
 
 pub const MAX_FILES: i64 = 50;
@@ -527,25 +527,61 @@ const FILE_SELECT: &str = "SELECT f.id, f.name, f.content_type, f.size, f.sha256
    FROM requirement_files f JOIN users u ON u.id = f.uploaded_by";
 
 pub(super) async fn detail(st: &AppState, c: &Caller, w: &Who) -> J {
-    #[allow(clippy::type_complexity)]
-    let (body, priority, due_at, created_at, updated_at, claimed_by, claimed_name, claimed_at, group_name, org_slug, org_name, project_name, creator_name, visibility, closed_at):
-        (String, Option<String>, Option<DateTime<Utc>>, DateTime<Utc>, DateTime<Utc>, Option<Uuid>, Option<String>, Option<DateTime<Utc>>, Option<String>, String, String, String, String, String, Option<DateTime<Utc>>) =
-        sqlx::query_as(
-            "SELECT r.body, r.priority, r.due_at, p.created_at, GREATEST(p.updated_at, r.updated_at), r.claimed_by, cu.display_name, r.claimed_at,
-                    g.name, o.slug, o.name, pr.name, u.display_name, p.visibility, p.closed_at
-               FROM requirements r
-               JOIN pages p ON p.org_id = r.org_id AND p.id = r.page_id
-               JOIN orgs o ON o.id = r.org_id
-               JOIN projects pr ON pr.org_id = r.org_id AND pr.id = r.project_id
-               JOIN users u ON u.id = p.created_by
-               LEFT JOIN users cu ON cu.id = r.claimed_by
-               LEFT JOIN groups g ON g.org_id = r.org_id AND g.id = r.group_id
-              WHERE r.org_id = $1 AND r.page_id = $2",
-        )
-        .bind(w.org_id)
-        .bind(w.page_id)
-        .fetch_one(&st.db)
-        .await?;
+    #[derive(FromRow)]
+    struct DetailRow {
+        body: String,
+        priority: Option<String>,
+        due_at: Option<DateTime<Utc>>,
+        created_at: DateTime<Utc>,
+        updated_at: DateTime<Utc>,
+        claimed_by: Option<Uuid>,
+        claimed_name: Option<String>,
+        claimed_at: Option<DateTime<Utc>>,
+        group_name: Option<String>,
+        org_slug: String,
+        org_name: String,
+        project_slug: String,
+        project_name: String,
+        creator_name: String,
+        visibility: String,
+        closed_at: Option<DateTime<Utc>>,
+    }
+    let DetailRow {
+        body,
+        priority,
+        due_at,
+        created_at,
+        updated_at,
+        claimed_by,
+        claimed_name,
+        claimed_at,
+        group_name,
+        org_slug,
+        org_name,
+        project_slug,
+        project_name,
+        creator_name,
+        visibility,
+        closed_at,
+    } = sqlx::query_as(
+        "SELECT r.body, r.priority, r.due_at, p.created_at, GREATEST(p.updated_at, r.updated_at) AS updated_at,
+                r.claimed_by, cu.display_name AS claimed_name, r.claimed_at,
+                g.name AS group_name, o.slug AS org_slug, o.name AS org_name,
+                pr.slug AS project_slug, pr.name AS project_name, u.display_name AS creator_name,
+                p.visibility, p.closed_at
+           FROM requirements r
+           JOIN pages p ON p.org_id = r.org_id AND p.id = r.page_id
+           JOIN orgs o ON o.id = r.org_id
+           JOIN projects pr ON pr.org_id = r.org_id AND pr.id = r.project_id
+           JOIN users u ON u.id = p.created_by
+           LEFT JOIN users cu ON cu.id = r.claimed_by
+           LEFT JOIN groups g ON g.org_id = r.org_id AND g.id = r.group_id
+          WHERE r.org_id = $1 AND r.page_id = $2",
+    )
+    .bind(w.org_id)
+    .bind(w.page_id)
+    .fetch_one(&st.db)
+    .await?;
     let assignees: Vec<(Option<Uuid>, Option<Uuid>, String)> = sqlx::query_as(
         "SELECT a.user_id, a.group_id, COALESCE(u.display_name, g.name) FROM requirement_assignees a
            LEFT JOIN users u ON u.id = a.user_id LEFT JOIN groups g ON g.org_id = a.org_id AND g.id = a.group_id
@@ -577,7 +613,7 @@ pub(super) async fn detail(st: &AppState, c: &Caller, w: &Who) -> J {
             .await?;
     let ids: Vec<Uuid> = links.iter().map(|l| l.0).collect();
     let visible: Vec<LinkedPageRow> = sqlx::query_as(&format!(
-        "SELECT id, title, page_type, summary, closed_at, updated_at FROM ({} WHERE p.id = ANY($2) AND p.deleted_at IS NULL AND m.user_id IS NOT NULL
+        "SELECT id, title, page_type, summary, closed_at, updated_at, org_slug, project_slug FROM ({} WHERE p.id = ANY($2) AND p.deleted_at IS NULL AND m.user_id IS NOT NULL
             AND ($3::uuid IS NULL OR p.project_id = $3)) y WHERE {}",
         pages::page_select(),
         pages::VISIBLE
@@ -591,7 +627,8 @@ pub(super) async fn detail(st: &AppState, c: &Caller, w: &Who) -> J {
         .iter()
         .map(|(id, at, stage)| match visible.iter().find(|v| v.0 == *id) {
             Some(v) => json!({ "page_id": id, "stage_id": stage, "visible": true, "title": v.1, "page_type": v.2, "summary": v.3, "closed_at": ts_opt(&v.4),
-                               "updated_at": ts(&v.5), "url": format!("{}/pages/{id}", st.cfg.public_url), "linked_at": ts(at) }),
+                               "updated_at": ts(&v.5), "org_slug": v.6, "project_slug": v.7,
+                               "url": crate::urls::page_url(&st.cfg.public_url, &v.6, &v.7, *id), "linked_at": ts(at) }),
             None => json!({ "page_id": id, "stage_id": stage, "visible": false, "linked_at": ts(at) }),
         })
         .collect();
@@ -646,8 +683,8 @@ pub(super) async fn detail(st: &AppState, c: &Caller, w: &Who) -> J {
     let can_edit = (w.editor || (w.is_bug && w.contributor())) && !w.closed;
     let mut result = json!({
         "id": w.page_id, "number": w.number, "code": w.code(), "title": w.title,
-        "url": format!("{}/pages/{}", st.cfg.public_url, w.page_id),
-        "org": { "id": w.org_id, "name": org_name, "slug": org_slug }, "project": { "id": w.project_id, "name": project_name },
+        "url": crate::urls::page_url(&st.cfg.public_url, &org_slug, &project_slug, w.page_id),
+        "org": { "id": w.org_id, "name": org_name, "slug": org_slug }, "project": { "id": w.project_id, "name": project_name, "slug": project_slug },
         "linked_projects": linked["items"], "linked_projects_hidden": linked["hidden"],
         "type": {"id": ty.id, "name": ty.name, "prefix": ty.prefix, "builtin": ty.builtin, "default_stages": defaults},
         "stages": stages.iter().map(|s| json!({"id":s.0, "name":s.1, "position":s.2, "link_count":s.3})).collect::<Vec<_>>(),
@@ -659,7 +696,7 @@ pub(super) async fn detail(st: &AppState, c: &Caller, w: &Who) -> J {
             "users": assignees.iter().filter_map(|a| a.0.map(|id| brief(id, &a.2))).collect::<Vec<_>>(),
             "groups": assignees.iter().filter_map(|a| a.1.map(|id| json!({ "id": id, "name": a.2 }))).collect::<Vec<_>>(),
         },
-        "group": w.group_id.zip(group_name).map(|(id, n)| json!({ "id": id, "name": n, "url": format!("{}/o/{org_slug}/groups/{id}", st.cfg.public_url) })),
+        "group": w.group_id.zip(group_name).map(|(id, n)| json!({ "id": id, "name": n, "url": crate::urls::group_url(&st.cfg.public_url, &org_slug, id) })),
         "docs": docs.iter().map(|d| json!({ "id": d.0, "title": d.1, "body": d.2, "created_by": brief(d.3, &d.4), "created_at": ts(&d.5),
                                            "can_delete": !w.closed && (d.3 == w.uid() || w.editor) })).collect::<Vec<_>>(),
         "files": files.iter().map(|f| file_json(st, w, f)).collect::<Vec<_>>(),

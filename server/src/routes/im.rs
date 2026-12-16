@@ -236,18 +236,40 @@ pub async fn delete(State(st): State<AppState>, c: Caller, P(id): P<Uuid>) -> Ap
 
 /// POST /im-webhooks/{id}/test：同步发一条测试消息（不进队列、不重试），结果记为最近一次发送结果
 pub async fn test(State(st): State<AppState>, c: Caller, P(id): P<Uuid>) -> J {
+    #[derive(FromRow)]
+    struct TestHookRow {
+        kind: String,
+        url_enc: Vec<u8>,
+        secret_enc: Option<Vec<u8>>,
+        name: String,
+        org_slug: String,
+        project_slug: Option<String>,
+    }
+
     hook_ctx(&st, &c, id).await?;
     st.rl.hit(&format!("im-test:{id}"), 5, std::time::Duration::from_secs(60))?;
-    let (kind, enc, secret, name): (String, Vec<u8>, Option<Vec<u8>>, String) =
-        sqlx::query_as("SELECT kind, url_enc, secret_enc, name FROM im_webhooks WHERE id = $1").bind(id).fetch_one(&st.db).await?;
-    let outcome = match im::target(&st.cfg.secret_key, &kind, &enc, secret.as_deref()) {
+    let row: TestHookRow = sqlx::query_as(
+        "SELECT w.kind, w.url_enc, w.secret_enc, w.name, o.slug AS org_slug, pr.slug AS project_slug
+           FROM im_webhooks w
+           JOIN orgs o ON o.id = w.org_id
+           LEFT JOIN projects pr ON pr.org_id = w.org_id AND pr.id = w.project_id
+          WHERE w.id = $1",
+    )
+    .bind(id)
+    .fetch_one(&st.db)
+    .await?;
+    let link = match row.project_slug.as_deref() {
+        Some(ps) => crate::urls::project_url(&st.cfg.public_url, &row.org_slug, ps),
+        None => crate::urls::org_url(&st.cfg.public_url, &row.org_slug),
+    };
+    let outcome = match im::target(&st.cfg.secret_key, &row.kind, &row.url_enc, row.secret_enc.as_deref()) {
         Err(e) => im::Outcome::Fail(e),
         Ok(t) => {
             let note = im::Note {
                 level: im::Level::Info,
                 title: vec![im::Seg::T("测试消息".into())],
-                lines: vec![vec![im::Seg::T(format!("机器人「{name}」配置成功，看板事件会推送到这个群"))]],
-                link: st.cfg.public_url.clone(),
+                lines: vec![vec![im::Seg::T(format!("机器人「{}」配置成功，看板事件会推送到这个群", row.name))]],
+                link,
             };
             im::send(im::client(), &t, &t.channel.render(&note)).await
         }

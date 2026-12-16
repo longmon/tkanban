@@ -331,7 +331,16 @@ impl Tools<'_> {
     }
 
     fn bug_brief(&self, b: &Value) -> Value {
-        let mut o = json!({ "code": b["key"], "title": b["title"], "status": b["status"], "url": format!("{}/bugs/{}", self.public_url, s(b, "id")) });
+        let url = b["url"]
+            .as_str()
+            .filter(|u| !u.is_empty())
+            .map(str::to_string)
+            .or_else(|| {
+                let (os, ps, id) = (b["org_slug"].as_str()?, b["project_slug"].as_str()?, b["id"].as_str()?.parse().ok()?);
+                Some(crate::urls::page_url(self.public_url, os, ps, id))
+            })
+            .unwrap_or_else(|| format!("{}/bugs/{}", self.public_url, s(b, "id")));
+        let mut o = json!({ "code": b["key"], "title": b["title"], "status": b["status"], "url": url });
         if !self.group {
             o["severity"] = b["severity"].clone();
             o["assignees"] = b["assignees"].as_array().into_iter().flatten().map(|a| a["name"].clone()).collect();
@@ -404,7 +413,18 @@ impl Tools<'_> {
                 let v = self.get(&uri).await?;
                 // 群聊只给标题和链接，不给摘要（L3：摘要本质是正文的提炼）
                 data(json!({ "entries": v["items"].as_array().into_iter().flatten().map(|k| {
-                    let mut o = json!({ "title": k["title"], "url": format!("{}/kb/{}", self.public_url, s(k, "id")) });
+                    let url = k["url"]
+                        .as_str()
+                        .filter(|u| !u.is_empty())
+                        .map(str::to_string)
+                        .or_else(|| {
+                            let os = k["org"]["slug"].as_str()?;
+                            let ps = k["project"]["slug"].as_str();
+                            let id = k["id"].as_str()?.parse().ok()?;
+                            Some(crate::urls::kb_url(self.public_url, os, ps, id))
+                        })
+                        .unwrap_or_else(|| format!("{}/kb/{}", self.public_url, s(k, "id")));
+                    let mut o = json!({ "title": k["title"], "url": url });
                     if !self.group {
                         o["summary"] = clip(s(k, "summary"), 800).into();
                         o["project"] = k["project"]["name"].clone();
@@ -551,7 +571,18 @@ impl Tools<'_> {
             WriteAction::CreateBug { project_id, title, description, severity } => self
                 .call("POST", &format!("/projects/{project_id}/bugs"), Some(json!({ "title": title, "description": description, "severity": severity })))
                 .await
-                .map(|v| format!("已创建 {}：{}/bugs/{}", s(&v, "key"), self.public_url, s(&v, "id"))),
+                .map(|v| {
+                    let url = v["url"]
+                        .as_str()
+                        .filter(|u| !u.is_empty())
+                        .map(str::to_string)
+                        .or_else(|| {
+                            let (os, ps, id) = (v["org_slug"].as_str()?, v["project_slug"].as_str()?, v["id"].as_str()?.parse().ok()?);
+                            Some(crate::urls::page_url(self.public_url, os, ps, id))
+                        })
+                        .unwrap_or_else(|| format!("{}/bugs/{}", self.public_url, s(&v, "id")));
+                    format!("已创建 {}：{url}", s(&v, "key"))
+                }),
             WriteAction::CommentStory { id, body } => self.call("POST", &format!("/stories/{id}/comments"), Some(json!({ "body": body }))).await.map(|_| "评论已发布".to_string()),
             WriteAction::CommentBug { id, body } => self.call("POST", &format!("/bugs/{id}/comments"), Some(json!({ "body": body }))).await.map(|_| "评论已发布".to_string()),
             WriteAction::BugStatus { id, status, note } => {
@@ -652,5 +683,69 @@ mod tests {
         assert!(crate::authz::check_allow(&c, crate::authz::MANAGE).is_err());
         assert_eq!(c.actor().pat_id, Some(bot));
         assert!(c.actor().via_chatbot, "显式标记，不靠 IP 判断");
+    }
+
+    #[tokio::test]
+    async fn canonical_urls_in_tools_and_execute() {
+        let db = sqlx::postgres::PgPoolOptions::new().connect_lazy("postgres://u:p@127.0.0.1:1/x").unwrap();
+        let org_id = Uuid::now_v7();
+        let proj_id = Uuid::now_v7();
+        let bug_url_id = Uuid::now_v7();
+        let bug_slug_id = Uuid::now_v7();
+        let bug_bare_id = Uuid::now_v7();
+        let kb_proj_id = Uuid::now_v7();
+        let kb_org_id = Uuid::now_v7();
+        let kb_bare_id = Uuid::now_v7();
+        let api = Router::new()
+            .route(
+                "/me/bugs",
+                axum::routing::get(move || async move {
+                    axum::Json(json!({
+                        "items": [
+                            { "id": bug_url_id, "key": "BUG-1", "title": "带URL", "status": "open", "url": format!("https://k.example/acme/web/{bug_url_id}") },
+                            { "id": bug_slug_id, "key": "BUG-2", "title": "带Slug", "status": "open", "org_slug": "acme", "project_slug": "api-svc" },
+                            { "id": bug_bare_id, "key": "BUG-3", "title": "旧Mock", "status": "open" }
+                        ]
+                    }))
+                }),
+            )
+            .route(
+                "/kb",
+                axum::routing::get(move || async move {
+                    axum::Json(json!({
+                        "items": [
+                            { "id": kb_proj_id, "title": "项目知识", "entry_type": "decision", "summary": "s1", "org": { "slug": "acme" }, "project": { "slug": "web" }, "url": format!("https://k.example/acme/web/kb/{kb_proj_id}") },
+                            { "id": kb_org_id, "title": "组织知识", "entry_type": "rule", "summary": "s2", "org": { "slug": "acme" }, "project": null },
+                            { "id": kb_bare_id, "title": "兜底知识", "entry_type": "note", "summary": "s3" }
+                        ]
+                    }))
+                }),
+            )
+            .route(
+                "/projects/{pid}/bugs",
+                axum::routing::post(move || async move {
+                    axum::Json(json!({ "id": bug_slug_id, "key": "BUG-9", "org_slug": "acme", "project_slug": "web" }))
+                }),
+            );
+        let c = chat_caller(Uuid::now_v7(), org_id, Uuid::now_v7());
+        let t = Tools { api: &api, guard: None, db: &db, public_url: "https://k.example/", caller: &c, org_id, group: false };
+
+        let Ok(Outcome::Data(bugs_json)) = t.run("list_bugs", &json!({})).await else { panic!() };
+        let bugs: Value = serde_json::from_str(&bugs_json).unwrap();
+        assert_eq!(bugs["bugs"][0]["url"], format!("https://k.example/acme/web/{bug_url_id}"));
+        assert_eq!(bugs["bugs"][1]["url"], format!("https://k.example/acme/api-svc/{bug_slug_id}"));
+        assert!(s(&bugs["bugs"][2], "url").ends_with(&format!("/bugs/{bug_bare_id}")));
+
+        let Ok(Outcome::Data(kb_json)) = t.run("search_knowledge", &json!({ "q": "知识" })).await else { panic!() };
+        let kb: Value = serde_json::from_str(&kb_json).unwrap();
+        assert_eq!(kb["entries"][0]["url"], format!("https://k.example/acme/web/kb/{kb_proj_id}"));
+        assert_eq!(kb["entries"][1]["url"], format!("https://k.example/acme/kb/{kb_org_id}"));
+        assert!(s(&kb["entries"][2], "url").ends_with(&format!("/kb/{kb_bare_id}")));
+
+        let created = t
+            .execute(&WriteAction::CreateBug { project_id: proj_id, title: "Bug".into(), description: "d".into(), severity: "major".into() })
+            .await
+            .unwrap();
+        assert_eq!(created, format!("已创建 BUG-9：https://k.example/acme/web/{bug_slug_id}"));
     }
 }

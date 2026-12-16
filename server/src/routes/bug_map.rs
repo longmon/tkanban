@@ -119,6 +119,9 @@ fn user(id: Uuid, name: &str) -> Value {
 pub struct Row {
     pub id: Uuid,
     pub project_id: Uuid,
+    pub org_slug: String,
+    pub project_slug: String,
+    pub project_name: String,
     pub no: i32,
     pub title: String,
     pub severity: String,
@@ -139,20 +142,26 @@ pub struct Row {
 pub fn brief_sql(detail: &str) -> String {
     let bugs = relation();
     format!(
-        "SELECT b.id, b.project_id, b.no, b.title, b.severity, b.status, b.source, b.reporter_id, u.display_name AS reporter_name,
+        "SELECT b.id, b.project_id, o.slug AS org_slug, pr.slug AS project_slug, pr.name AS project_name,
+                b.no, b.title, b.severity, b.status, b.source, b.reporter_id, u.display_name AS reporter_name,
                 b.env->>'branch' AS branch, b.env->>'commit_hash' AS commit_hash,
                 (SELECT count(*) FROM item_comments c WHERE c.page_id = b.id) AS comments_count,
                 (SELECT count(*) FROM requirement_files f WHERE f.page_id = b.id) AS files_count,
                 COALESCE((SELECT json_agg(json_build_object('id', au.id, 'name', au.display_name) ORDER BY au.display_name, au.id)
                             FROM requirement_assignees a JOIN users au ON au.id = a.user_id WHERE a.page_id = b.id), '[]'::json) AS assignees,
                 b.created_at, b.updated_at{detail}
-           FROM {bugs} b JOIN users u ON u.id = b.reporter_id"
+           FROM {bugs} b
+           JOIN users u ON u.id = b.reporter_id
+           JOIN orgs o ON o.id = b.org_id
+           JOIN projects pr ON pr.org_id = b.org_id AND pr.id = b.project_id"
     )
 }
 
-pub fn brief_json(r: &Row) -> Value {
+pub fn brief_json(r: &Row, public_url: &str) -> Value {
     json!({
-        "id": r.id, "project_id": r.project_id, "no": r.no, "key": format!("BUG-{}", r.no), "title": r.title,
+        "id": r.id, "project_id": r.project_id, "org_slug": r.org_slug, "project_slug": r.project_slug,
+        "url": crate::urls::page_url(public_url, &r.org_slug, &r.project_slug, r.id),
+        "no": r.no, "key": format!("BUG-{}", r.no), "title": r.title,
         "severity": r.severity, "status": r.status, "source": r.source, "reporter": user(r.reporter_id, &r.reporter_name),
         "assignees": r.assignees, "branch": r.branch, "commit_hash": r.commit_hash,
         "comments_count": r.comments_count, "files_count": r.files_count,
@@ -187,13 +196,12 @@ pub async fn detail(st: &AppState, org_id: Uuid, id: Uuid, uid: Uuid, editor: bo
         b: Row,
         description: String,
         env: Value,
-        project_name: String,
         mine: bool,
     }
     let d: D = sqlx::query_as(&format!(
-        "{} JOIN projects pr ON pr.org_id = b.org_id AND pr.id = b.project_id WHERE b.org_id = $1 AND b.id = $2",
+        "{} WHERE b.org_id = $1 AND b.id = $2",
         brief_sql(
-            ", b.description, b.env, pr.name AS project_name,
+            ", b.description, b.env,
                    (b.reporter_id = $3 OR EXISTS (SELECT 1 FROM requirement_assignees m WHERE m.page_id = b.id AND m.user_id = $3)) AS mine"
         )
     ))
@@ -204,10 +212,16 @@ pub async fn detail(st: &AppState, org_id: Uuid, id: Uuid, uid: Uuid, editor: bo
     .await?
     .ok_or_else(AppError::not_found)?;
     let fs: Vec<FileRow> = sqlx::query_as(&format!("{FILE_SELECT} WHERE org_id = $1 AND page_id = $2 ORDER BY created_at, id")).bind(org_id).bind(id).fetch_all(&st.db).await?;
-    let mut v = brief_json(&d.b);
+    let mut v = brief_json(&d.b, &st.cfg.public_url);
     v["description"] = d.description.into();
     v["env"] = d.env;
-    v["project_name"] = d.project_name.into();
+    v["project_name"] = d.b.project_name.clone().into();
+    v["project"] = json!({
+        "id": d.b.project_id,
+        "name": d.b.project_name,
+        "slug": d.b.project_slug,
+        "org_slug": d.b.org_slug,
+    });
     v["can_edit"] = (d.mine || editor).into();
     v["files"] = fs.iter().map(|f| file_json(id, f)).collect();
     v["kb_entry"] = crate::kb::entry_brief(&st.db, "bug", id).await?;
