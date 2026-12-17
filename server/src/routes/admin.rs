@@ -25,7 +25,7 @@ use crate::{
 type J = AppResult<Json<Value>>;
 
 /// 匿名 401、PAT 403、非超管 403；禁用的账号没有会话（auth.rs 过滤），不必再查 disabled_at
-async fn require_superadmin(db: &PgPool, c: &Caller) -> AppResult<Uuid> {
+pub(super) async fn require_superadmin(db: &PgPool, c: &Caller) -> AppResult<Uuid> {
     let uid = c.session_user()?;
     let ok: bool = sqlx::query_scalar("SELECT is_superadmin FROM users WHERE id = $1").bind(uid).fetch_one(db).await?;
     if ok { Ok(uid) } else { Err(AppError::forbidden()) }

@@ -51,7 +51,7 @@ export const get = <T>(path: string, opts?: Opts) => api<T>("GET", path, undefin
 export const post = <T>(path: string, body: unknown = {}, opts?: Opts) => api<T>("POST", path, body, opts);
 export const patch = <T>(path: string, body: unknown) => api<T>("PATCH", path, body);
 export const put = <T>(path: string, body: unknown) => api<T>("PUT", path, body);
-export const del = (path: string, body?: unknown) => api<void>("DELETE", path, body);
+export const del = <T = void>(path: string, body?: unknown) => api<T>("DELETE", path, body);
 
 export const qs = (o: Record<string, string | number | boolean | null | undefined>) => {
   const p = new URLSearchParams();

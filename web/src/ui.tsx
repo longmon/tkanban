@@ -534,6 +534,27 @@ export function MoreButton({ p }: { p: { hasMore: boolean; loading: boolean; mor
 export const fmtTime = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString("zh-CN", { hour12: false }) : "—";
 
+const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB"] as const;
+
+/** 字节格式化：0 B / KB / MB / GB / TB；空值或非法值返回 "—" */
+export function fmtBytes(bytes: number | null | undefined): string {
+  if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return "—";
+  const safe = Math.max(0, bytes);
+  if (safe < 1024) return `${Math.round(safe)} B`;
+  let val = safe;
+  let unit = 0;
+  while (val >= 1024 && unit < BYTE_UNITS.length - 1) {
+    val /= 1024;
+    unit++;
+  }
+  const decimals = val >= 100 ? 0 : val >= 10 ? 1 : 2;
+  const formatted = Number(val.toFixed(decimals));
+  if (formatted >= 1024 && unit < BYTE_UNITS.length - 1) {
+    return `${Number((formatted / 1024).toFixed(2))} ${BYTE_UNITS[unit + 1]}`;
+  }
+  return `${formatted} ${BYTE_UNITS[unit]}`;
+}
+
 const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 /** 动态流分组：今天 / 昨天 / 本周（周一起）/ 更早 */
 export function dayBucket(iso: string, now = new Date()): "今天" | "昨天" | "本周" | "更早" {

@@ -1,4 +1,4 @@
-// 系统管理（超级管理员，api.md §15）：/admin 账号、组织、系统设置三个 tab；/admin/users/:id 账号详情（基本信息、状态、超管开关、组织/项目/群组分配、重置密码、禁用/启用）
+// 系统管理（超级管理员，api.md §15）：/admin 账号、组织、存储管理、系统设置四个 tab；/admin/users/:id 账号详情（基本信息、状态、超管开关、组织/项目/群组分配、重置密码、禁用/启用）
 import { useState, type FormEvent } from "react";
 import { Building2, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +16,7 @@ import {
 import { autoSlug, SLUG_RE, useSlugFallback } from "./home";
 import { InfoList, LoginFields, RoleDialog, SecretDialog } from "./org";
 import { hasUnsavedSettings, SystemSettings } from "./admin-settings";
+import { AdminStorage } from "./admin-storage";
 import { loginName, type AdminOrg, type AdminUser, type AdminUserOrg, type OrgRole, type OrgStructure, type Paged, type ProjectRole } from "../types";
 
 const ORG_ROLES: [OrgRole, string][] = (["member", "admin", "owner"] as OrgRole[]).map((r) => [r, ROLE_LABEL[r]]);
@@ -43,7 +44,7 @@ function UserBadges({ u }: { u: AdminUser }) {
 
 export function AdminPage() {
   const { me } = useSession();
-  const [tab, setTab] = useTab(["users", "orgs", "settings"]);
+  const [tab, setTab] = useTab(["users", "orgs", "storage", "settings"]);
   if (!me!.user.is_superadmin) return <NoAccess />;
   return (
     <Page>
@@ -52,10 +53,12 @@ export function AdminPage() {
         <TabsList className={PAGE_TABS_LIST}>
           <TabsTrigger value="users" className={PAGE_TABS_TRIGGER}>账号</TabsTrigger>
           <TabsTrigger value="orgs" className={PAGE_TABS_TRIGGER}>组织</TabsTrigger>
+          <TabsTrigger value="storage" className={PAGE_TABS_TRIGGER}>存储管理</TabsTrigger>
           <TabsTrigger value="settings" className={PAGE_TABS_TRIGGER}>系统设置</TabsTrigger>
         </TabsList>
         <TabsContent value="users"><Users /></TabsContent>
         <TabsContent value="orgs"><Orgs /></TabsContent>
+        <TabsContent value="storage"><AdminStorage /></TabsContent>
         <TabsContent value="settings"><SystemSettings /></TabsContent>
       </Tabs>
     </Page>

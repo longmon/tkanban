@@ -1,5 +1,6 @@
 mod account;
 mod admin;
+mod admin_storage;
 mod bugs;
 mod chat;
 pub mod bug_map;
@@ -109,6 +110,12 @@ pub fn api_router() -> Router<AppState> {
         .route("/admin/settings/storage/test", post(admin::test_storage))
         .route("/admin/orgs", get(admin::list_orgs).post(admin::create_org))
         .route("/admin/orgs/{id}/structure", get(admin::org_structure))
+        .route("/admin/storage/summary", get(admin_storage::summary))
+        .route("/admin/storage/pages", get(admin_storage::list_pages).delete(admin_storage::delete_pages))
+        .route("/admin/storage/purge-deleted-pages", post(admin_storage::purge_deleted_pages))
+        .route("/admin/storage/files", get(admin_storage::list_files).delete(admin_storage::delete_files))
+        .route("/admin/storage/orphans", get(admin_storage::list_orphans))
+        .route("/admin/storage/orphans/clean", post(admin_storage::clean_orphans))
         // PAT
         .route("/tokens", get(tokens::list_tokens).post(tokens::create_token))
         .route("/tokens/{id}", patch(tokens::update_token).delete(tokens::revoke_token))

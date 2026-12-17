@@ -83,7 +83,7 @@ fn ext_of(name: &str) -> String {
     name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default()
 }
 
-fn path_of(st: &AppState, key: &str) -> PathBuf {
+pub(super) fn path_of(st: &AppState, key: &str) -> PathBuf {
     st.cfg.upload_dir.join(key)
 }
 
@@ -110,7 +110,7 @@ pub struct Loc {
 }
 
 impl Loc {
-    fn s3(&self) -> Option<(&str, &str)> {
+    pub(super) fn s3(&self) -> Option<(&str, &str)> {
         (self.storage == "s3").then_some((self.s3_bucket.as_deref()?, self.s3_key.as_deref()?))
     }
 }
@@ -213,21 +213,37 @@ pub async fn discard(st: &AppState, loc: &Loc) {
     remove(st, loc, "丢弃未入库附件失败").await;
 }
 
+/// 按文件自己记录的后端删：成功（含文件不存在）或明确错误原因
+pub(super) async fn delete_physical(st: &AppState, s3: Option<&crate::storage::S3>, loc: &Loc) -> Result<(), String> {
+    if loc.storage == "s3" {
+        let Some((bucket, key)) = loc.s3() else {
+            return Err("附件缺少对象存储 bucket 或 key 元数据，物理对象未被删除".to_string());
+        };
+        let Some(client) = s3 else {
+            return Err("对象存储配置不完整或密钥无法解密，物理对象未被删除".to_string());
+        };
+        return client.delete(bucket, key).await;
+    }
+    match tokio::fs::remove_file(path_of(st, &loc.storage_key)).await {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
+    }
+}
+
 /// 按文件自己记录的后端删：不存在不算错，其他失败只记日志（只留孤儿文件，不影响记录）
 pub async fn remove(st: &AppState, loc: &Loc, what: &str) {
-    if let Some((bucket, key)) = loc.s3() {
-        let r = match s3_client(st).await {
-            Ok(c) => c.delete(bucket, key).await,
-            Err(e) => Err(e.message),
-        };
-        if let Err(e) = r {
-            tracing::warn!("{what}: {e}");
+    let s3 = if loc.storage == "s3" {
+        match s3_client(st).await {
+            Ok(c) => Some(c),
+            Err(e) => {
+                tracing::warn!("{what}: {}", e.message);
+                return;
+            }
         }
-        return;
-    }
-    if let Err(e) = tokio::fs::remove_file(path_of(st, &loc.storage_key)).await
-        && e.kind() != std::io::ErrorKind::NotFound
-    {
+    } else {
+        None
+    };
+    if let Err(e) = delete_physical(st, s3.as_ref(), loc).await {
         tracing::warn!("{what}: {e}");
     }
 }
@@ -421,7 +437,7 @@ pub async fn take_pending(st: &AppState, org_id: Uuid, page_id: Uuid, id: Uuid, 
 /// 后台附件清理一轮的总时限
 const SWEEP_BUDGET: std::time::Duration = std::time::Duration::from_secs(60);
 /// 对象删除并发数
-const SWEEP_CONCURRENCY: usize = 8;
+pub(super) const SWEEP_CONCURRENCY: usize = 8;
 /// 每批删多少个文件后提交一次数据库删除
 const SWEEP_CHUNK: usize = 50;
 
@@ -455,15 +471,20 @@ pub async fn sweep(st: &AppState) {
         )
         .await;
         if more {
-            // 需求 / Bug 页面或项目软删 7 天后的附件
+            // 需求 / Bug 页面、项目或组织软删 7 天后的附件（同步清理 legacy_bug_files 镜像行）
             sweep_rows(
                 st,
                 c.as_ref(),
                 "SELECT f.id, f.storage_key, f.storage, f.s3_bucket, f.s3_key FROM requirement_files f
                    JOIN pages p ON p.org_id = f.org_id AND p.id = f.page_id
                    JOIN projects pr ON pr.org_id = p.org_id AND pr.id = p.project_id
-                  WHERE p.deleted_at < now() - interval '7 days' OR pr.deleted_at < now() - interval '7 days' LIMIT 500",
-                "DELETE FROM requirement_files WHERE id = ANY($1)",
+                   JOIN orgs o ON o.id = p.org_id
+                  WHERE p.deleted_at < now() - interval '7 days'
+                     OR pr.deleted_at < now() - interval '7 days'
+                     OR o.deleted_at < now() - interval '7 days'
+                  LIMIT 500",
+                "WITH del AS (DELETE FROM requirement_files WHERE id = ANY($1) RETURNING storage_key)
+                 DELETE FROM legacy_bug_files WHERE storage_key IN (SELECT storage_key FROM del)",
                 "清理附件",
             )
             .await;
@@ -507,15 +528,7 @@ async fn sweep_rows(st: &AppState, c: Option<&crate::storage::S3>, select: &str,
 }
 
 async fn remove_one(st: &AppState, c: Option<&crate::storage::S3>, r: &SweepRow) -> (Uuid, Result<(), String>) {
-    let res = match (r.loc.s3(), c) {
-        (Some((b, k)), Some(c)) => c.delete(b, k).await,
-        (Some(_), None) => Err("没有可用的对象存储配置".to_string()),
-        (None, _) => match tokio::fs::remove_file(path_of(st, &r.loc.storage_key)).await {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
-            _ => Ok(()),
-        },
-    };
-    (r.id, res)
+    (r.id, delete_physical(st, c, &r.loc).await)
 }
 
 /// 最多 SWEEP_CONCURRENCY 个并发删除；返回 (删成功的 id, 是否没有遇到网络失败)

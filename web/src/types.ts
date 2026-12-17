@@ -493,3 +493,232 @@ export type FavoriteIds = {
   items: string[];
   user_id: string;
 };
+
+/** 系统管理 → 存储管理（/api/admin/storage/*） */
+export type StorageEngine = "local" | "s3";
+export type StorageItemKind = "doc" | "story" | "bug";
+export type StoragePageState = "active" | "closed" | "deleted";
+export type StoragePageDeletedReason = "page" | "project" | "org" | null;
+export type AdminStoragePagesSort = "total_desc" | "files_desc" | "content_desc" | "updated_desc" | "created_asc";
+export type AdminStorageFilesSort = "size_desc" | "created_desc" | "created_asc";
+
+export type StorageTableStat = {
+  name: string;
+  table_bytes: number;
+  index_bytes: number;
+  total_bytes: number;
+  row_estimate: number;
+};
+
+export type StorageOrgStat = {
+  org_id: string;
+  name: string;
+  slug: string;
+  deleted_at: string | null;
+  page_count: number;
+  deleted_page_count: number;
+  content_bytes: number;
+  versions_bytes: number;
+  local_file_count: number;
+  local_file_bytes: number;
+  s3_file_count: number;
+  s3_file_bytes: number;
+  total_bytes: number;
+};
+
+export type AdminStorageSummary = {
+  generated_at: string;
+  storage_backend: StorageEngine;
+  upload_dir: string;
+  database: {
+    total_bytes: number;
+    core_tables_bytes: number;
+    tables: StorageTableStat[];
+  };
+  pages: {
+    total_count: number;
+    active_count: number;
+    closed_count: number;
+    deleted_count: number;
+    current_content_bytes: number;
+    versions_count: number;
+    versions_content_bytes: number;
+  };
+  files: {
+    total_count: number;
+    total_bytes: number;
+    local_count: number;
+    local_bytes: number;
+    s3_count: number;
+    s3_bytes: number;
+    pending_uploads_count: number;
+    pending_uploads_bytes: number;
+    expired_uploads_count: number;
+    expired_uploads_bytes: number;
+  };
+  reclaimable: {
+    deleted_pages_count: number;
+    deleted_pages_content_bytes: number;
+    deleted_pages_files_count: number;
+    deleted_pages_file_bytes: number;
+    expired_uploads_count: number;
+    expired_uploads_bytes: number;
+    orphans_count: number;
+    orphans_bytes: number;
+    protected_recent_count: number;
+    total_bytes: number;
+  };
+  top_orgs: StorageOrgStat[];
+};
+
+export type AdminStoragePage = {
+  id: string;
+  title: string;
+  kind: PageKind;
+  page_type: PageType;
+  item_kind: StorageItemKind;
+  item_code: string | null;
+  item_type_name: string | null;
+  org_id: string;
+  org_name: string;
+  org_slug: string;
+  project_id: string;
+  project_name: string;
+  project_slug: string;
+  state: StoragePageState;
+  deleted_at: string | null;
+  deleted_reason: StoragePageDeletedReason;
+  closed_at: string | null;
+  version: number;
+  versions_count: number;
+  content_bytes: number;
+  versions_bytes: number;
+  file_count: number;
+  local_file_count: number;
+  local_file_bytes: number;
+  s3_file_count: number;
+  s3_file_bytes: number;
+  file_bytes: number;
+  total_bytes: number;
+  created_by: UserBrief | null;
+  created_at: string;
+  updated_at: string;
+  url?: string;
+};
+
+export type AdminStoragePageList = {
+  items: AdminStoragePage[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export type FileDeleteFailure = {
+  file_id: string;
+  name: string;
+  storage_key: string;
+  storage: StorageEngine;
+  size: number;
+  reason: string;
+};
+
+export type PurgePagesReq = {
+  ids: string[];
+};
+
+export type PurgePagesResult = {
+  deleted_pages: number;
+  deleted_versions: number;
+  deleted_files: number;
+  freed_content_bytes: number;
+  freed_file_bytes: number;
+  knowledge_entries_preserved: number;
+  file_delete_failures: FileDeleteFailure[];
+};
+
+export type PurgeDeletedPagesReq = {
+  org_id?: string | null;
+  older_than_days?: number | null;
+  limit?: number;
+};
+
+export type PurgeDeletedPagesResult = PurgePagesResult & {
+  remaining_deleted_pages: number;
+};
+
+export type AdminStorageFile = {
+  id: string;
+  name: string;
+  content_type: string;
+  size: number;
+  storage: StorageEngine;
+  storage_key: string;
+  s3_bucket: string | null;
+  s3_key: string | null;
+  created_at: string;
+  uploaded_by: UserBrief | null;
+  page_id: string;
+  page_title: string;
+  page_url?: string;
+  org_id: string;
+  org_name: string;
+  org_slug: string;
+  project_id: string;
+  project_name: string;
+  project_slug: string;
+  item_kind: StorageItemKind;
+  item_code: string | null;
+  item_type_name: string | null;
+  deleted: boolean;
+  deleted_at: string | null;
+};
+
+export type AdminStorageFileList = {
+  items: AdminStorageFile[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export type DeleteFilesReq = {
+  ids: string[];
+};
+
+export type DeleteFilesResult = {
+  deleted_files: number;
+  freed_bytes: number;
+  file_delete_failures: FileDeleteFailure[];
+};
+
+export type AdminStorageOrphan = {
+  key: string;
+  size: number;
+  modified_at: string;
+  is_part: boolean;
+};
+
+export type AdminStorageOrphanList = {
+  upload_dir: string;
+  total_count: number;
+  total_bytes: number;
+  protected_recent_count: number;
+  truncated: boolean;
+  items: AdminStorageOrphan[];
+};
+
+export type CleanOrphansReq = {
+  keys?: string[] | null;
+};
+
+export type OrphanCleanFailure = {
+  key: string;
+  reason: string;
+};
+
+export type CleanOrphansResult = {
+  cleaned_count: number;
+  freed_bytes: number;
+  skipped_count: number;
+  remaining_count: number;
+  failures: (string | OrphanCleanFailure)[];
+};
