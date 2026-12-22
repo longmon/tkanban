@@ -64,9 +64,10 @@
     </a>
 
     <nav class="island-nav" aria-label="Main navigation">
-      <a href="#architecture"><span lang="zh">两级架构</span><span lang="en">Architecture</span></a>
-      <a href="#capabilities"><span lang="zh">安全与协同</span><span lang="en">Capabilities</span></a>
-      <a href="#start"><span lang="zh">三步接入</span><span lang="en">Quickstart</span></a>
+      <a href="#mcp-demo"><span lang="zh">MCP 演示</span><span lang="en">MCP Demo</span></a>
+      <a href="#showcase"><span lang="zh">功能画廊</span><span lang="en">Showcase</span></a>
+      <a href="#architecture"><span lang="zh">架构与边界</span><span lang="en">Architecture</span></a>
+      <a href="#start"><span lang="zh">快速接入</span><span lang="en">Quickstart</span></a>
       <a href="#self-host"><span lang="zh">私有部署</span><span lang="en">Self-host</span></a>
       <a href="https://github.com/longmon/tkanban" target="_blank" rel="noopener">GitHub</a>
     </nav>
@@ -85,89 +86,161 @@
         </svg>
       </button>
       <button type="button" class="lang-pill hit-44" id="lang-toggle" aria-label="Switch to English" data-label-zh="Switch to English" data-label-en="切换为中文">
-        <span lang="zh">English</span><span lang="en">中文</span>
+        <span lang="zh">EN</span><span lang="en">中文</span>
       </button>
-      <a class="nav-cta hit-44" href="https://dash.tkanban.com" target="_blank" rel="noopener">
-        <span lang="zh">进入工作台</span><span lang="en">Open App</span>
+      <a class="nav-cta hit-44" href="#self-host">
+        <span lang="zh">立即自托管</span><span lang="en">Self-Host</span>
       </a>
+      <button type="button" class="icon-pill mobile-menu-btn hit-44" id="mobile-nav-toggle" aria-expanded="false" aria-controls="mobile-nav-drawer" aria-label="展开导航菜单" data-label-zh="展开导航菜单" data-label-en="Toggle navigation menu">
+        <svg class="ico ico-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" x2="20" y1="7" y2="7"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="17" y2="17"/>
+        </svg>
+        <svg class="ico ico-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+        </svg>
+      </button>
     </div>
   </div>
+
+  <nav class="mobile-nav-drawer" id="mobile-nav-drawer" aria-label="Mobile navigation" hidden>
+    <a href="#mcp-demo"><span lang="zh">MCP 演示</span><span lang="en">MCP Demo</span></a>
+    <a href="#showcase"><span lang="zh">功能画廊</span><span lang="en">Showcase</span></a>
+    <a href="#architecture"><span lang="zh">架构与边界</span><span lang="en">Architecture</span></a>
+    <a href="#start"><span lang="zh">快速接入</span><span lang="en">Quickstart</span></a>
+    <a href="#self-host"><span lang="zh">私有部署</span><span lang="en">Self-host</span></a>
+    <a href="https://github.com/longmon/tkanban" target="_blank" rel="noopener">GitHub</a>
+    <a class="mobile-drawer-cta" href="#self-host">
+      <span lang="zh">立即自托管</span><span lang="en">Self-Host</span>
+    </a>
+  </nav>
 </header>
 
 <main id="main">
 
+<!-- Hero: 非对称双栏抬头 + 双主题真机产品画框 -->
 <section class="hero wrap">
   <div class="hero-masthead">
-    <div class="hero-headline-col">
-      <h1 class="hero-title">
-        <span lang="zh">Agent 发布可交互文档，团队在浏览器拍板，结果原路回到 Agent。</span>
-        <span lang="en">Your agent publishes live pages. Your team decides in the browser. Answers flow right back.</span>
-      </h1>
-    </div>
-    <div class="hero-lede-col">
+    <h1 class="hero-title">
+      <span lang="zh">Agent 发布交互页面，<br>团队在浏览器里拍板。</span>
+      <span lang="en">Agents publish live pages.<br>Your team decides in-browser.</span>
+    </h1>
+    <div class="hero-aside">
       <p class="hero-lede">
-        <span lang="zh">Claude Code、Codex 或任意 MCP 客户端直接发布 8 类交互文档，管理代码联动的需求与 Bug，并长轮询等团队拍板。直接打开 dash.tkanban.com，或运行在你的 Rust 与 PostgreSQL 服务器上。</span>
-        <span lang="en">Claude Code, Codex, or any MCP client publishes 8 interactive document types, tracks Git-linked stories and bugs, and long-polls team decisions. Run live on dash.tkanban.com or self-host on your own Rust and PostgreSQL server.</span>
+        <span lang="zh">Claude Code、Codex 与任意 MCP 客户端直接发布报告、投票与任务树，管理代码联动的需求与 Bug，结果长轮询回到 Agent。</span>
+        <span lang="en">Connect Claude Code, Codex, or any MCP client to publish reports, polls, and task trees, track Git-linked work, and receive decisions via long-polling.</span>
       </p>
       <div class="hero-ctas">
-        <a class="btn-bi hit-44" href="https://dash.tkanban.com" target="_blank" rel="noopener">
+        <a class="btn-bi hit-44" href="#start">
           <span class="btn-bi-text">
-            <span lang="zh">打开 dash.tkanban.com</span>
-            <span lang="en">Launch dash.tkanban.com</span>
+            <span lang="zh">三步接入 Agent</span>
+            <span lang="en">Quickstart MCP</span>
           </span>
           <span class="btn-bi-badge" aria-hidden="true">
-            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M7 17 17 7"/><path d="M7 7h10v10"/>
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
             </svg>
           </span>
         </a>
-        <a class="btn-pill hit-44" href="#start">
-          <span lang="zh">三步接入 Agent</span>
-          <span lang="en">Connect your agent</span>
-        </a>
-        <a class="btn-subtle hit-44" href="https://github.com/longmon/tkanban" target="_blank" rel="noopener">
-          <span lang="zh">查看 GitHub 源码</span>
+        <a class="btn-pill hit-44" href="https://github.com/longmon/tkanban" target="_blank" rel="noopener">
+          <span lang="zh">GitHub 源码</span>
           <span lang="en">View on GitHub</span>
         </a>
       </div>
     </div>
   </div>
 
-  <div class="bezel-shell exhibit-shell" id="demo" data-scene="vote">
-    <div class="bezel-core exhibit-core">
-      <div class="exhibit-toolbar">
-        <div class="seg-well" role="tablist" aria-label="Interactive scenarios">
+  <div class="bezel-shell hero-frame-shell">
+    <div class="bezel-core hero-frame-core">
+      <div class="browser-chrome">
+        <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="browser-url">
+          <svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <code>kanban.acme.dev/acme/nexus/report-q4</code>
+        </span>
+        <span class="browser-theme-note">
+          <span class="shot-label-light"><span lang="zh">晨光画廊亮色主题</span><span lang="en">Light studio view</span></span>
+          <span class="shot-label-dark"><span lang="zh">深邃暗房暗色主题</span><span lang="en">Dark obsidian view</span></span>
+        </span>
+      </div>
+      <button type="button" class="hero-viewport" id="hero-frame-trigger" aria-label="放大查看产品截图" data-label-zh="放大查看产品截图" data-label-en="Inspect full-size screenshot">
+        <img class="hero-shot shot-light" src="assets/screenshots/02-interactive-report.webp" width="1800" height="1125" alt="Team Kanban 亮色模式下的 2026 Q4 结算引擎性能与可用性交互式报告截图" data-alt-zh="Team Kanban 亮色模式下的 2026 Q4 结算引擎性能与可用性交互式报告截图" data-alt-en="Team Kanban light mode screenshot showing an interactive Q4 performance report with KPI cards and charts">
+        <img class="hero-shot shot-dark" src="assets/screenshots/10-dark-mode.webp" width="1800" height="1125" alt="Team Kanban 暗色模式下的 2026 Q4 结算引擎性能与可用性交互式报告截图" data-alt-zh="Team Kanban 暗色模式下的 2026 Q4 结算引擎性能与可用性交互式报告截图" data-alt-en="Team Kanban dark mode screenshot showing an interactive Q4 performance report with KPI cards and charts">
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- Section 1: MCP 客户端使用示例剧场 -->
+<section class="section wrap" id="mcp-demo" data-mcp-mode="theater">
+  <div class="section-head-split">
+    <div class="section-head-copy">
+      <p class="eyebrow"><span lang="zh">MCP 实景剧场</span><span lang="en">MCP live theater</span></p>
+      <h2>
+        <span lang="zh">看 AI Agent 与团队<br class="sm-hide">完成一次闭环协作</span>
+        <span lang="en">Watch an agent complete a full loop with your team</span>
+      </h2>
+      <p class="section-intro">
+        <span lang="zh">切换三个完整动态场景亲自点击投票与评审，或切换至全景闭环录制动画。</span>
+        <span lang="en">Switch across three animated scenarios to vote or review tasks live, or view the looping workflow replay.</span>
+      </p>
+    </div>
+
+    <div class="mode-switch" role="tablist" aria-label="Demo display mode">
+      <button type="button" class="mode-btn is-active hit-44" role="tab" aria-selected="true" data-mcp-mode-tab="theater">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="6 3 20 12 6 21 6 3"/>
+        </svg>
+        <span lang="zh">动态演示剧场</span><span lang="en">Live Theater</span>
+      </button>
+      <button type="button" class="mode-btn hit-44" role="tab" aria-selected="false" data-mcp-mode-tab="replay">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect width="18" height="14" x="3" y="5" rx="2"/><path d="M10 9l5 3-5 3V9z"/>
+        </svg>
+        <span lang="zh">全景录制动画</span><span lang="en">Workflow Replay</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 模式 A：动态演示剧场（3 个完整自动步进场景） -->
+  <div class="bezel-shell mcp-mode-panel" id="theater" data-mode-panel="theater" data-scene="vote">
+    <div class="bezel-core theater-core">
+      <div class="theater-toolbar">
+        <div class="seg-well" role="tablist" aria-label="Interactive MCP scenarios">
           <button type="button" class="seg-btn is-active hit-44" role="tab" aria-selected="true" data-scene-tab="vote">
             <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="m9 12 2 2 4-4"/><path d="M5 7c0-1.1.9-2 2-2h10a2 2 0 0 1 2 2v12H5V7Z"/><path d="M22 19H2"/>
             </svg>
-            <span lang="zh">方案决策投票</span>
-            <span lang="en">Architecture Poll</span>
+            <span lang="zh">方案决策投票</span><span lang="en">Decision Poll</span>
           </button>
           <button type="button" class="seg-btn hit-44" role="tab" aria-selected="false" data-scene-tab="tasks">
             <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M10 6h11"/><path d="M10 12h11"/><path d="M10 18h11"/><path d="M3 6h1"/><path d="M3 12h1"/><path d="M3 18h1"/>
             </svg>
-            <span lang="zh">Agent 任务拆解树</span>
-            <span lang="en">Agent Task Tree</span>
+            <span lang="zh">任务树协同验收</span><span lang="en">Task Tree Review</span>
           </button>
-          <button type="button" class="seg-btn hit-44" role="tab" aria-selected="false" data-scene-tab="items">
+          <button type="button" class="seg-btn hit-44" role="tab" aria-selected="false" data-scene-tab="context">
             <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" x2="6" y1="9" y2="21"/>
             </svg>
-            <span lang="zh">代码联动需求与 Bug</span>
-            <span lang="en">Git-Linked Stories &amp; Bugs</span>
+            <span lang="zh">代码联动与当前事项</span><span lang="en">Git-Linked Context</span>
           </button>
         </div>
 
-        <div class="exhibit-meta-actions">
-          <span class="live-indicator">
-            <span class="pulse-dot" aria-hidden="true"></span>
-            <span lang="zh">点击右侧卡片可交互</span>
-            <span lang="en">Interactive studio preview</span>
-          </span>
-          <button type="button" class="replay-btn hit-44" id="demo-replay">
-            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <div class="theater-controls">
+          <button type="button" class="ctl-btn hit-44" id="theater-play-btn" aria-label="暂停或继续自动播放" data-label-zh="暂停或继续自动播放" data-label-en="Pause or resume playback">
+            <svg class="ico ico-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>
+            </svg>
+            <svg class="ico ico-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="6 3 20 12 6 21 6 3"/>
+            </svg>
+            <span class="lbl-pause"><span lang="zh">暂停</span><span lang="en">Pause</span></span>
+            <span class="lbl-play"><span lang="zh">播放</span><span lang="en">Play</span></span>
+          </button>
+          <button type="button" class="ctl-btn hit-44" id="theater-replay-btn">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>
             </svg>
             <span lang="zh">重放</span><span lang="en">Replay</span>
@@ -175,201 +248,263 @@
         </div>
       </div>
 
+      <!-- 进度与可点击步骤跳转条 -->
+      <div class="theater-stepper">
+        <div class="step-track" aria-hidden="true">
+          <span class="step-track-fill" id="theater-progress-fill" data-pct="0"></span>
+        </div>
+
+        <div class="step-pills" data-steps-scene="vote">
+          <button type="button" class="step-pill hit-44" data-step-btn="0"><span>01</span><span lang="zh">get_ui_guide</span><span lang="en">get_ui_guide</span></button>
+          <button type="button" class="step-pill hit-44" data-step-btn="1"><span>02</span><span lang="zh">list_targets</span><span lang="en">list_targets</span></button>
+          <button type="button" class="step-pill hit-44" data-step-btn="2"><span>03</span><span lang="zh">publish_page</span><span lang="en">publish_page</span></button>
+          <button type="button" class="step-pill hit-44" data-step-btn="3"><span>04</span><span lang="zh">团队投票</span><span lang="en">Team votes</span></button>
+          <button type="button" class="step-pill hit-44" data-step-btn="4"><span>05</span><span lang="zh">get_responses</span><span lang="en">get_responses</span></button>
+          <button type="button" class="step-pill hit-44" data-step-btn="5"><span>06</span><span lang="zh">生成任务树</span><span lang="en">Task follow-up</span></button>
+        </div>
+
+        <div class="step-pills" data-steps-scene="tasks">
+          <button type="button" class="step-pill hit-44" data-step-btn="0"><span>01</span><span lang="zh">发布任务树</span><span lang="en">publish_page</span></button>
+          <button type="button" class="step-pill hit-44" data-step-btn="1"><span>02</span><span lang="zh">完成前置项</span><span lang="en">Update subtasks</span></button>
+          <button type="button" class="step-pill hit-44" data-step-btn="2"><span>03</span><span lang="zh">提交待评审</span><span lang="en">Submit review</span></button>
+          <button type="button" class="step-pill hit-44" data-step-btn="3"><span>04</span><span lang="zh">附加验证证据</span><span lang="en">Attach evidence</span></button>
+          <button type="button" class="step-pill hit-44" data-step-btn="4"><span>05</span><span lang="zh">人工作出评审</span><span lang="en">Human decision</span></button>
+          <button type="button" class="step-pill hit-44" data-step-btn="5"><span>06</span><span lang="zh">同步回终端</span><span lang="en">Synced back</span></button>
+        </div>
+
+        <div class="step-pills" data-steps-scene="context">
+          <button type="button" class="step-pill hit-44" data-step-btn="0"><span>01</span><span lang="zh">claim_story</span><span lang="en">claim_story</span></button>
+          <button type="button" class="step-pill hit-44" data-step-btn="1"><span>02</span><span lang="zh">写入本地上下文</span><span lang="en">current-story</span></button>
+          <button type="button" class="step-pill hit-44" data-step-btn="2"><span>03</span><span lang="zh">publish_page</span><span lang="en">publish_page</span></button>
+          <button type="button" class="step-pill hit-44" data-step-btn="3"><span>04</span><span lang="zh">自动关联文档</span><span lang="en">Auto-linked doc</span></button>
+          <button type="button" class="step-pill hit-44" data-step-btn="4"><span>05</span><span lang="zh">create_bug</span><span lang="en">create_bug</span></button>
+          <button type="button" class="step-pill hit-44" data-step-btn="5"><span>06</span><span lang="zh">独立分治沉淀</span><span lang="en">Separated tracks</span></button>
+        </div>
+      </div>
+
       <div class="stage-grid">
+        <!-- 左侧终端 -->
         <div class="stage-term" aria-label="Agent MCP terminal">
           <div class="term-chrome">
-            <span class="term-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="term-title" data-term-title="vote">claude (tkanban mcp)</span>
-            <span class="term-title" data-term-title="tasks">codex (tkanban mcp)</span>
-            <span class="term-title" data-term-title="items">tkanban cli + mcp</span>
+            <span class="window-dots dark-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="term-title" data-term-title="vote">Claude Code · tkanban mcp</span>
+            <span class="term-title" data-term-title="tasks">Codex CLI · tkanban mcp</span>
+            <span class="term-title" data-term-title="context">Gemini CLI · tkanban mcp</span>
           </div>
 
           <div class="term-body">
+            <!-- Scene 1: Vote -->
             <ol class="term-log" data-term-scene="vote">
-              <li class="t-user" data-at="0"><span class="t-prompt">&gt;</span> <span lang="zh">做个选型投票，问大家消息队列用哪个</span><span lang="en">Run a poll: which message queue should we pick?</span></li>
-              <li class="t-call" data-at="1"><span class="t-dot" aria-hidden="true"></span><b>publish_page</b> page_type=vote model="Claude Sonnet 4"</li>
-              <li class="t-ok" data-at="2"><span class="t-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>https://dash.tkanban.com/pages/7f3c9a</li>
-              <li class="t-call" data-at="3"><span class="t-dot" aria-hidden="true"></span><b>get_responses</b> wait_seconds=25</li>
-              <li class="t-wait" data-at="3"><span lang="zh">长轮询等待团队提交...</span><span lang="en">long-polling for team replies...</span></li>
-              <li class="t-in" data-at="7" id="vote-term-tally">
-                <span class="t-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-                <span lang="zh" id="vote-tally-zh">收到 3 票：NATS JetStream 2 票，Kafka 1 票</span>
-                <span lang="en" id="vote-tally-en">3 replies: NATS JetStream (2), Kafka (1)</span>
+              <li class="t-user" data-step-scene="vote" data-step="0">
+                <span class="t-prompt">&gt;</span>
+                <span lang="zh">给 Nexus 平台发一个消息队列选型投票，等团队拍板</span>
+                <span lang="en">Publish a message queue poll for Nexus and wait for team sign-off</span>
               </li>
-              <li class="t-agent" data-at="8" id="vote-term-summary">
-                <span lang="zh" id="vote-summary-zh">NATS JetStream 领先（2/3）。已开始按该方案起草接入配置。</span>
-                <span lang="en" id="vote-summary-en">NATS JetStream leads (2 of 3). Drafting the integration plan now.</span>
+              <li class="t-call" data-step-scene="vote" data-step="0"><span class="t-dot" aria-hidden="true"></span><b>get_ui_guide</b> type=vote</li>
+              <li class="t-ok" data-step-scene="vote" data-step="0"><span class="t-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span lang="zh">已加载 OpenUI 投票组件与安全规范</span><span lang="en">Loaded OpenUI vote schema and CSP rules</span></li>
+              <li class="t-call" data-step-scene="vote" data-step="1"><span class="t-dot" aria-hidden="true"></span><b>list_targets</b></li>
+              <li class="t-ok" data-step-scene="vote" data-step="1"><span class="t-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>acme/nexus (Acme Cloud / Nexus 平台)</li>
+              <li class="t-call" data-step-scene="vote" data-step="2"><span class="t-dot" aria-hidden="true"></span><b>publish_page</b> page_type=vote model="Claude Opus 4"</li>
+              <li class="t-ok" data-step-scene="vote" data-step="2"><span class="t-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>kanban.acme.dev/acme/nexus/mq-poll</li>
+              <li class="t-call" data-step-scene="vote" data-step="3"><span class="t-dot" aria-hidden="true"></span><b>get_responses</b> wait_seconds=25</li>
+              <li class="t-wait" data-step-scene="vote" data-step="3"><span lang="zh">长轮询等待浏览器端提交…</span><span lang="en">long-polling for browser submissions…</span></li>
+              <li class="t-in" data-step-scene="vote" data-step="4">
+                <span class="t-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+                <span lang="zh" id="vote-tally-zh">收到 3 票：NATS JetStream 2 票，Kafka 1 票，PG 0 票</span>
+                <span lang="en" id="vote-tally-en">3 votes: NATS JetStream (2), Kafka (1), PG (0)</span>
+              </li>
+              <li class="t-agent" data-step-scene="vote" data-step="5">
+                <span lang="zh" id="vote-summary-zh">NATS JetStream 领先（2/3）。已继续调用 publish_page 创建迁移任务树。</span>
+                <span lang="en" id="vote-summary-en">NATS JetStream leads (2 of 3). Moving on to generate the migration task tree.</span>
               </li>
             </ol>
 
+            <!-- Scene 2: Tasks -->
             <ol class="term-log" data-term-scene="tasks">
-              <li class="t-user"><span class="t-prompt">&gt;</span> <span lang="zh">发布 Webhook 验签任务树并提交阶段成果</span><span lang="en">Publish the Webhook HMAC task tree and report progress</span></li>
-              <li class="t-call"><span class="t-dot" aria-hidden="true"></span><b>publish_page</b> page_type=task_tree model="GPT-5"</li>
-              <li class="t-ok"><span class="t-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>https://dash.tkanban.com/pages/9a2e14 (3 tasks)</li>
-              <li class="t-call"><span class="t-dot" aria-hidden="true"></span><b>update_task</b> key="webhook-hmac" status=in_review</li>
-              <li class="t-ok">evidence=["https://github.com/longmon/tkanban/actions/runs/478"]</li>
-              <li class="t-in" id="task-term-state">
-                <span class="t-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-                <span lang="zh" id="task-state-zh">进度 2/3：webhook-hmac 已提交待评审</span>
-                <span lang="en" id="task-state-en">Progress 2/3: webhook-hmac submitted for review</span>
+              <li class="t-user" data-step-scene="tasks" data-step="0">
+                <span class="t-prompt">&gt;</span>
+                <span lang="zh">发布 NATS 灰度迁移任务树，并提交验签改造待评审</span>
+                <span lang="en">Publish the NATS rollout task tree and submit HMAC check for review</span>
               </li>
-              <li class="t-agent" id="task-term-note">
-                <span lang="zh" id="task-note-zh">右侧可直接点击「直接设为完成」模拟评审通过或发布者确认。</span>
-                <span lang="en" id="task-note-en">Click Mark Done on the right to transition the task to Done.</span>
+              <li class="t-call" data-step-scene="tasks" data-step="0"><span class="t-dot" aria-hidden="true"></span><b>publish_page</b> page_type=task_tree model="GPT-5"</li>
+              <li class="t-ok" data-step-scene="tasks" data-step="0"><span class="t-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>kanban.acme.dev/acme/nexus/nats-migration</li>
+              <li class="t-call" data-step-scene="tasks" data-step="1"><span class="t-dot" aria-hidden="true"></span><b>update_task</b> keys=["replay-guard","dual-key"] status=done</li>
+              <li class="t-ok" data-step-scene="tasks" data-step="1"><span class="t-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span lang="zh">2 / 3 项前置子任务已完成</span><span lang="en">2 of 3 prerequisite tasks marked done</span></li>
+              <li class="t-call" data-step-scene="tasks" data-step="2"><span class="t-dot" aria-hidden="true"></span><b>update_task</b> key="hmac-check" status=in_review</li>
+              <li class="t-ok" data-step-scene="tasks" data-step="3"><span class="t-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>evidence=["nexus-ci.acme.dev/runs/478"]</li>
+              <li class="t-wait" data-step-scene="tasks" data-step="4"><span lang="zh">等待团队在右侧点击「通过」或「直接设为完成」…</span><span lang="en">waiting for Approve or Mark Done on the right…</span></li>
+              <li class="t-in" data-step-scene="tasks" data-step="5">
+                <span class="t-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+                <span lang="zh" id="task-term-state-zh">review_task / update_task 已回传：hmac-check 状态待评审 (2/3)</span>
+                <span lang="en" id="task-term-state-en">Synced back: hmac-check is awaiting review (2/3)</span>
+              </li>
+              <li class="t-agent" data-step-scene="tasks" data-step="5">
+                <span lang="zh" id="task-term-note-zh">点击右侧按钮即可体验评审通过并同步回 Agent 终端。</span>
+                <span lang="en" id="task-term-note-en">Click Approve or Mark Done on the right to see the terminal sync live.</span>
               </li>
             </ol>
 
-            <ol class="term-log" data-term-scene="items">
-              <li class="t-user"><span class="t-prompt">$</span> tkanban story use STORY-42</li>
-              <li class="t-ok"><span class="t-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span lang="zh">当前需求已绑定 STORY-42（OAuth2 登录态改造）</span><span lang="en">Active story set to STORY-42 (OAuth2 session flow)</span></li>
-              <li class="t-call"><span class="t-dot" aria-hidden="true"></span><b>publish_page</b> page_type=api_doc model="Claude Sonnet 4"</li>
-              <li class="t-in"><span class="t-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span lang="zh">接口文档已自动挂入 STORY-42 关联页面</span><span lang="en">API contract auto-linked to STORY-42 deliverables</span></li>
-              <li class="t-call"><span class="t-dot" aria-hidden="true"></span><b>create_bug</b> severity=major title="state 校验失效"</li>
-              <li class="t-in"><span class="t-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>BUG-19 | branch=fix/oauth-state commit=be755d2</li>
-              <li class="t-agent"><span lang="zh">需求与 Bug 分开沉淀，Git 上下文自动随单写入。</span><span lang="en">Stories and Bugs stay separated, with Git context captured automatically.</span></li>
+            <!-- Scene 3: Context -->
+            <ol class="term-log" data-term-scene="context">
+              <li class="t-user" data-step-scene="context" data-step="0">
+                <span class="t-prompt">&gt;</span>
+                <span lang="zh">认领 STORY-42，把架构图挂上去并登记遇到的回调 Bug</span>
+                <span lang="en">Claim STORY-42, attach the architecture diagram, and log the callback bug</span>
+              </li>
+              <li class="t-call" data-step-scene="context" data-step="0"><span class="t-dot" aria-hidden="true"></span><b>claim_story</b> key="STORY-42"</li>
+              <li class="t-ok" data-step-scene="context" data-step="1"><span class="t-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span lang="zh">已写入 .tkanban/current-story → STORY-42</span><span lang="en">Saved .tkanban/current-story → STORY-42</span></li>
+              <li class="t-call" data-step-scene="context" data-step="2"><span class="t-dot" aria-hidden="true"></span><b>publish_page</b> page_type=architecture model="Gemini 2.5 Pro"</li>
+              <li class="t-in" data-step-scene="context" data-step="3"><span class="t-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span lang="zh">自动挂载至 STORY-42 关联页面 (acme/nexus/arch-settle)</span><span lang="en">Auto-linked to STORY-42 (acme/nexus/arch-settle)</span></li>
+              <li class="t-call" data-step-scene="context" data-step="4"><span class="t-dot" aria-hidden="true"></span><b>create_bug</b> severity=major title="state 校验偶发失效"</li>
+              <li class="t-in" data-step-scene="context" data-step="4"><span class="t-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>BUG-19 | branch=fix/oauth-state commit=be755d2</li>
+              <li class="t-agent" data-step-scene="context" data-step="5">
+                <span lang="zh">需求与 Bug 保持独立入口与统计口径，Git 上下文自动随单记录。</span>
+                <span lang="en">Stories and Bugs stay separated with independent counts and automatic Git context.</span>
+              </li>
             </ol>
           </div>
         </div>
 
         <div class="stage-bridge" aria-hidden="true">
-          <svg class="bridge-svg" viewBox="0 0 48 24" fill="none">
-            <path class="bridge-track" d="M2 12 H46"/>
+          <svg class="bridge-svg" viewBox="0 0 44 24" fill="none">
+            <path class="bridge-track" d="M2 12 H42"/>
           </svg>
         </div>
 
-        <div class="stage-studio" data-at="2">
+        <!-- 右侧实时工作台模拟 -->
+        <div class="stage-studio">
           <div class="studio-chrome">
-            <span class="studio-url" data-studio-url="vote">dash.tkanban.com/pages/7f3c9a</span>
-            <span class="studio-url" data-studio-url="tasks">dash.tkanban.com/pages/9a2e14</span>
-            <span class="studio-url" data-studio-url="items">dash.tkanban.com/stories/42</span>
+            <span class="studio-url" data-studio-url="vote">kanban.acme.dev/acme/nexus/mq-poll</span>
+            <span class="studio-url" data-studio-url="tasks">kanban.acme.dev/acme/nexus/nats-migration</span>
+            <span class="studio-url" data-studio-url="context">kanban.acme.dev/acme/nexus/stories/42</span>
+            <span class="live-tag"><span class="pulse-dot" aria-hidden="true"></span><span lang="zh">实时交互</span><span lang="en">Interactive</span></span>
           </div>
 
-          <div class="studio-workspace">
-            <aside class="mini-island" aria-hidden="true">
-              <div class="mini-nav-item"><span class="mini-dot tone-report"></span><span lang="zh">项目大厅</span><span lang="en">Lobby</span></div>
-              <div class="mini-nav-item" data-mini-active="vote tasks"><span class="mini-dot tone-arch"></span><span lang="zh">项目文档</span><span lang="en">Documents</span></div>
-              <div class="mini-nav-item" data-mini-active="items"><span class="mini-dot tone-task"></span><span lang="zh">需求管理</span><span lang="en">Stories</span></div>
-              <div class="mini-nav-item" data-mini-active="items-bug"><span class="mini-dot tone-vote"></span><span lang="zh">BUG 反馈</span><span lang="en">Bugs</span></div>
-            </aside>
-
-            <div class="mini-canvas">
-              <div class="mini-panel" data-studio-panel="vote">
-                <div class="mini-meta-row">
-                  <span class="tone-chip" data-tone="vote"><span lang="zh">方案投票</span><span lang="en">Vote</span></span>
-                  <span class="model-chip">Claude Sonnet 4</span>
-                  <span class="state-chip state-mint"><span lang="zh">实时收集</span><span lang="en">Live</span></span>
-                </div>
-                <p class="mini-title"><span lang="zh">技术选型：消息队列方案</span><span lang="en">Tech pick: message queue</span></p>
-                <div class="vote-list" role="group" aria-label="Interactive vote options">
-                  <button type="button" class="vote-ticket hit-44" data-vote-opt="a">
-                    <span class="vote-fill" data-bar="a" data-pct="33"></span>
-                    <span class="vote-letter">A</span>
-                    <span class="vote-copy">
-                      <span class="vote-name">Kafka</span>
-                      <span class="vote-sub"><span lang="zh">高吞吐日志流与长周期回溯</span><span lang="en">High-throughput log retention</span></span>
-                    </span>
-                    <span class="vote-count" data-n="a">1</span>
-                  </button>
-                  <button type="button" class="vote-ticket is-lead hit-44" data-vote-opt="b">
-                    <span class="vote-fill" data-bar="b" data-pct="67"></span>
-                    <span class="vote-letter">B</span>
-                    <span class="vote-copy">
-                      <span class="vote-name">NATS JetStream</span>
-                      <span class="vote-sub"><span lang="zh">轻量部署，满足事件派发与持久化</span><span lang="en">Lightweight single-binary persistence</span></span>
-                    </span>
-                    <span class="vote-count" data-n="b">2</span>
-                  </button>
-                  <button type="button" class="vote-ticket hit-44" data-vote-opt="c">
-                    <span class="vote-fill" data-bar="c" data-pct="0"></span>
-                    <span class="vote-letter">C</span>
-                    <span class="vote-copy">
-                      <span class="vote-name">PostgreSQL LISTEN/NOTIFY</span>
-                      <span class="vote-sub"><span lang="zh">零额外中间件，沿用现有库</span><span lang="en">Zero extra broker on existing PG</span></span>
-                    </span>
-                    <span class="vote-count" data-n="c">0</span>
-                  </button>
-                </div>
-                <div class="mini-foot-row">
-                  <span class="hint-text"><span lang="zh">点击任一选项体验实时投票回传</span><span lang="en">Click any option to simulate live voting</span></span>
-                  <div class="who-stack">
-                    <span class="who-chip" data-at="4">Lin</span>
-                    <span class="who-chip" data-at="5">Ada</span>
-                    <span class="who-chip" data-at="6" id="vote-you-chip"><span lang="zh">访客</span><span lang="en">Guest</span></span>
-                  </div>
+          <div class="studio-body">
+            <!-- Panel 1: Vote -->
+            <div class="mini-panel" data-studio-panel="vote">
+              <div class="mini-meta-row">
+                <span class="tone-chip" data-tone="vote"><span lang="zh">方案投票</span><span lang="en">Vote</span></span>
+                <span class="model-chip">Claude Opus 4</span>
+                <span class="state-chip state-mint"><span lang="zh">收集中</span><span lang="en">Open</span></span>
+              </div>
+              <p class="mini-title"><span lang="zh">技术选型：事件总线消息队列</span><span lang="en">Tech pick: event bus message queue</span></p>
+              <div class="vote-list" role="group" aria-label="Interactive vote options">
+                <button type="button" class="vote-ticket hit-44" data-vote-opt="a">
+                  <span class="vote-fill" data-bar="a" data-pct="33"></span>
+                  <span class="vote-letter">A</span>
+                  <span class="vote-copy">
+                    <span class="vote-name">Apache Kafka</span>
+                    <span class="vote-sub"><span lang="zh">十万级 TPS 生态成熟，适合长周期回放</span><span lang="en">Mature ecosystem for high-throughput replay</span></span>
+                  </span>
+                  <span class="vote-count" data-n="a">1</span>
+                </button>
+                <button type="button" class="vote-ticket is-lead hit-44" data-vote-opt="b">
+                  <span class="vote-fill" data-bar="b" data-pct="67"></span>
+                  <span class="vote-letter">B</span>
+                  <span class="vote-copy">
+                    <span class="vote-name">NATS JetStream</span>
+                    <span class="vote-sub"><span lang="zh">单二进制轻量部署，自带 24h 消息去重</span><span lang="en">Lightweight single binary with 24h deduplication</span></span>
+                  </span>
+                  <span class="vote-count" data-n="b">2</span>
+                </button>
+                <button type="button" class="vote-ticket hit-44" data-vote-opt="c">
+                  <span class="vote-fill" data-bar="c" data-pct="0"></span>
+                  <span class="vote-letter">C</span>
+                  <span class="vote-copy">
+                    <span class="vote-name">PostgreSQL LISTEN/NOTIFY</span>
+                    <span class="vote-sub"><span lang="zh">零额外中间件，直接沿用现有数据库</span><span lang="en">Zero extra broker on existing PostgreSQL</span></span>
+                  </span>
+                  <span class="vote-count" data-n="c">0</span>
+                </button>
+              </div>
+              <div class="mini-foot-row">
+                <span class="hint-text"><span lang="zh">点击任一选项亲自投一票，左侧终端同步刷新</span><span lang="en">Click any option to vote and update the terminal</span></span>
+                <div class="who-stack">
+                  <span class="who-chip" data-who="1"><span lang="zh">林默</span><span lang="en">Lin</span></span>
+                  <span class="who-chip" data-who="2"><span lang="zh">苏晴</span><span lang="en">Su</span></span>
+                  <span class="who-chip" data-who="3"><span lang="zh">周明</span><span lang="en">Zhou</span></span>
                 </div>
               </div>
+            </div>
 
-              <div class="mini-panel" data-studio-panel="tasks">
-                <div class="mini-meta-row">
-                  <span class="tone-chip" data-tone="task"><span lang="zh">任务树</span><span lang="en">Task Tree</span></span>
-                  <span class="model-chip">GPT-5</span>
-                  <span class="task-ratio-chip"><span id="task-ratio-val">2 / 3</span></span>
-                </div>
-                <p class="mini-title"><span lang="zh">Webhook HMAC 验签改造</span><span lang="en">Webhook HMAC signature rollout</span></p>
-                <div class="progress-rail" aria-hidden="true">
-                  <span class="progress-fill" id="task-progress-fill" data-pct="67"></span>
-                </div>
-                <ul class="task-tree-list">
-                  <li class="task-node is-done">
-                    <span class="task-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-                    <span class="task-label"><span lang="zh">校验请求时间戳防重放窗口</span><span lang="en">Validate timestamp replay window</span></span>
-                    <span class="state-chip state-mint"><span lang="zh">已完成</span><span lang="en">Done</span></span>
-                  </li>
-                  <li class="task-node is-done">
-                    <span class="task-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-                    <span class="task-label"><span lang="zh">添加密钥双版本平滑轮换迁移</span><span lang="en">Add dual-key rotation migration</span></span>
-                    <span class="state-chip state-mint"><span lang="zh">已完成</span><span lang="en">Done</span></span>
-                  </li>
-                  <li class="task-node is-interactive" id="interactive-task-node" data-task-done="false">
-                    <span class="task-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-                    <div class="task-main">
-                      <span class="task-label"><span lang="zh">接入 X-Kanban-Signature 验签中间件</span><span lang="en">Enforce X-Kanban-Signature check</span></span>
-                      <span class="task-evidence">actions/runs/478</span>
-                    </div>
-                    <div class="task-actions">
-                      <span class="state-chip" id="interactive-task-badge">
-                        <span lang="zh" id="task-badge-zh">待评审</span>
-                        <span lang="en" id="task-badge-en">In Review</span>
-                      </span>
-                      <button type="button" class="task-action-btn hit-44" id="task-complete-btn">
-                        <span lang="zh" id="task-btn-zh">直接设为完成</span>
-                        <span lang="en" id="task-btn-en">Mark Done</span>
+            <!-- Panel 2: Tasks -->
+            <div class="mini-panel" data-studio-panel="tasks">
+              <div class="mini-meta-row">
+                <span class="tone-chip" data-tone="task"><span lang="zh">任务树</span><span lang="en">Task Tree</span></span>
+                <span class="model-chip">GPT-5</span>
+                <span class="task-ratio-chip" id="task-ratio-val">2 / 3</span>
+              </div>
+              <p class="mini-title"><span lang="zh">NATS JetStream 灰度迁移与验签</span><span lang="en">NATS JetStream rollout &amp; HMAC check</span></p>
+              <div class="progress-rail" aria-hidden="true">
+                <span class="progress-fill" id="task-progress-fill" data-pct="67"></span>
+              </div>
+              <ul class="task-tree-list">
+                <li class="task-node" data-node-id="1" data-done="true">
+                  <span class="task-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+                  <span class="task-label"><span lang="zh">校验请求时间戳防重放窗口</span><span lang="en">Validate timestamp replay window</span></span>
+                  <span class="state-chip state-mint"><span lang="zh">已完成</span><span lang="en">Done</span></span>
+                </li>
+                <li class="task-node" data-node-id="2" data-done="true">
+                  <span class="task-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+                  <span class="task-label"><span lang="zh">密钥双版本平滑轮换迁移</span><span lang="en">Dual-key rotation migration</span></span>
+                  <span class="state-chip state-mint"><span lang="zh">已完成</span><span lang="en">Done</span></span>
+                </li>
+                <li class="task-node is-interactive" id="interactive-task-node" data-task-state="in_review">
+                  <span class="task-check" aria-hidden="true"><svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+                  <div class="task-main">
+                    <span class="task-label"><span lang="zh">接入 X-Kanban-Signature 验签中间件</span><span lang="en">Enforce X-Kanban-Signature check</span></span>
+                    <span class="task-evidence" id="task-evidence-chip">nexus-ci.acme.dev/runs/478</span>
+                  </div>
+                  <div class="task-actions">
+                    <span class="state-chip" id="interactive-task-badge">
+                      <span lang="zh" id="task-badge-zh">待评审</span>
+                      <span lang="en" id="task-badge-en">In Review</span>
+                    </span>
+                    <div class="task-btn-group">
+                      <button type="button" class="task-action-btn hit-44" id="task-approve-btn">
+                        <span lang="zh">通过</span><span lang="en">Approve</span>
+                      </button>
+                      <button type="button" class="task-action-btn is-secondary hit-44" id="task-complete-btn">
+                        <span lang="zh">直接设为完成</span><span lang="en">Mark Done</span>
+                      </button>
+                      <button type="button" class="task-action-btn is-reopen hit-44" id="task-reopen-btn">
+                        <span lang="zh">恢复待评审</span><span lang="en">Reopen</span>
                       </button>
                     </div>
-                  </li>
-                </ul>
-              </div>
-
-              <div class="mini-panel" data-studio-panel="items">
-                <div class="split-pillar-preview">
-                  <div class="pillar-card">
-                    <div class="pillar-row-top">
-                      <span class="item-key key-story">STORY-42</span>
-                      <span class="state-chip state-indigo"><span lang="zh">需求管理</span><span lang="en">/stories</span></span>
-                    </div>
-                    <p class="pillar-title"><span lang="zh">OAuth2 登录态与刷新令牌改造</span><span lang="en">OAuth2 session &amp; refresh token flow</span></p>
-                    <div class="stage-pills">
-                      <span class="stage-pill"><span lang="zh">方案设计</span><span lang="en">Design</span></span>
-                      <span class="stage-pill is-current"><span lang="zh">联调中</span><span lang="en">Integration</span></span>
-                      <span class="stage-pill"><span lang="zh">待验收</span><span lang="en">QA</span></span>
-                    </div>
-                    <div class="linked-doc-pill" data-tone="api">
-                      <span class="tone-dot"></span>
-                      <span lang="zh">关联接口契约：OAuth Token API (v2)</span>
-                      <span lang="en">Linked API Doc: OAuth Token API (v2)</span>
-                    </div>
                   </div>
+                </li>
+              </ul>
+            </div>
 
-                  <div class="pillar-card">
-                    <div class="pillar-row-top">
-                      <span class="item-key key-bug">BUG-19</span>
-                      <span class="state-chip state-coral"><span lang="zh">高危缺陷</span><span lang="en">Major Bug</span></span>
-                    </div>
-                    <p class="pillar-title"><span lang="zh">Callback state 校验偶发失效</span><span lang="en">Intermittent callback state mismatch</span></p>
-                    <div class="git-meta-pills">
-                      <code>branch: fix/oauth-state</code>
-                      <code>commit: be755d2</code>
-                    </div>
+            <!-- Panel 3: Context -->
+            <div class="mini-panel" data-studio-panel="context">
+              <div class="ctx-stack">
+                <div class="ctx-card" data-ctx-card="story">
+                  <div class="pillar-row-top">
+                    <span class="item-key key-story">STORY-42</span>
+                    <span class="state-chip state-indigo"><span lang="zh">需求管理 /stories</span><span lang="en">Stories /stories</span></span>
+                  </div>
+                  <p class="pillar-title"><span lang="zh">OAuth2 登录态与刷新令牌改造</span><span lang="en">OAuth2 session &amp; refresh token flow</span></p>
+                  <div class="ctx-local-chip" data-ctx-reveal="1">
+                    <code>.tkanban/current-story</code>
+                    <span><span lang="zh">已设为当前事项</span><span lang="en">Active local context</span></span>
+                  </div>
+                  <div class="ctx-linked-doc" data-tone="arch" data-ctx-reveal="3">
+                    <span class="tone-dot" aria-hidden="true"></span>
+                    <span><span lang="zh">自动挂载架构图：acme/nexus/arch-settle</span><span lang="en">Auto-linked: acme/nexus/arch-settle</span></span>
+                  </div>
+                </div>
+
+                <div class="ctx-card ctx-card-bug" data-ctx-card="bug" data-ctx-reveal="4">
+                  <div class="pillar-row-top">
+                    <span class="item-key key-bug">BUG-19</span>
+                    <span class="state-chip state-coral"><span lang="zh">高危缺陷 /bugs</span><span lang="en">Major Bug /bugs</span></span>
+                  </div>
+                  <p class="pillar-title"><span lang="zh">Callback state 校验偶发失效</span><span lang="en">Intermittent callback state mismatch</span></p>
+                  <div class="git-meta-pills">
+                    <code>branch: fix/oauth-state</code>
+                    <code>commit: be755d2</code>
                   </div>
                 </div>
               </div>
@@ -379,524 +514,490 @@
       </div>
     </div>
   </div>
+
+  <!-- 模式 B：全景闭环录制动画 -->
+  <div class="bezel-shell mcp-mode-panel" data-mode-panel="replay">
+    <div class="bezel-core replay-core">
+      <div class="replay-frame">
+        <img class="replay-gif" src="assets/mcp-workflow.webp" width="1200" height="660" alt="Team Kanban MCP 客户端完整工作流动画：发起对话、发布页面、浏览器拍板、长轮询回传继续" data-alt-zh="Team Kanban MCP 客户端完整工作流动画：发起对话、发布页面、浏览器拍板、长轮询回传继续" data-alt-en="Animated Team Kanban MCP workflow showing prompt, publish_page, browser voting, and long-polling back to the agent">
+      </div>
+      <div class="mcp-tool-strip">
+        <div class="mcp-tool-item">
+          <span class="tool-idx">01</span>
+          <code>get_ui_guide</code>
+          <p><span lang="zh">读取类型规范与 CSP 安全约束，按标准输出组件或拓扑。</span><span lang="en">Reads type schemas and CSP guardrails before generating a page.</span></p>
+        </div>
+        <div class="mcp-tool-item">
+          <span class="tool-idx">02</span>
+          <code>list_targets</code>
+          <p><span lang="zh">解析工作区、项目与分组，结合 .tkanban.toml 自动定位目标。</span><span lang="en">Resolves org, project, and group targets alongside .tkanban.toml defaults.</span></p>
+        </div>
+        <div class="mcp-tool-item">
+          <span class="tool-idx">03</span>
+          <code>publish_page</code>
+          <p><span lang="zh">发布 8 类交互页面并自动署名生成模型与 Token 消耗。</span><span lang="en">Publishes 8 interactive page types stamped with authoring model and token usage.</span></p>
+        </div>
+        <div class="mcp-tool-item">
+          <span class="tool-idx">04</span>
+          <code>get_responses</code>
+          <p><span lang="zh">最长 25 秒长轮询等待投票、表单或任务评审结果，原路返回。</span><span lang="en">Long-polls up to 25s for votes, forms, or reviews and resumes the session.</span></p>
+        </div>
+      </div>
+    </div>
+  </div>
 </section>
 
-<section class="section wrap" id="architecture">
+<!-- Section 2: 核心功能真机画廊（主从焦点 Editorial Stage） -->
+<section class="section wrap" id="showcase">
   <div class="section-head">
     <h2>
-      <span lang="zh">工作区统管项目，项目内以文档领衔三大支柱</span>
-      <span lang="en">Workspaces govern projects. Documents lead three focused pillars.</span>
+      <span lang="zh">真实界面画廊：每一个视图都来自生产工作台</span>
+      <span lang="en">Every screen straight from the live workspace</span>
     </h2>
     <p class="section-intro">
-      <span lang="zh">第一级工作区管理项目大厅、成员池与 0 项目门控；进入具体项目后，由项目文档中心、需求管理与 BUG 反馈协同推进，数据严格隔离。</span>
-      <span lang="en">Workspaces govern the project lobby, member directory, and zero-project onboarding gate. Inside each project, Documents, Stories, and Bugs run as three strictly scoped pillars.</span>
+      <span lang="zh">左侧切换 9 个核心场景，点击主画框或按 Enter 放大查阅 1800×1125 高清真机截图。</span>
+      <span lang="en">Pick any of the 9 core views on the left, and click the stage to inspect full-resolution 1800×1125 screenshots.</span>
     </p>
   </div>
 
-  <div class="bento-12">
-    <div class="bezel-shell col-7">
-      <div class="bezel-core doc-hub-card">
-        <div class="doc-hub-head">
-          <h3>
-            <span lang="zh">项目文档中心与 8+1 细分类型</span>
-            <span lang="en">Project Document Hub across 8+1 types</span>
-          </h3>
-          <p class="card-sub">
-            <span lang="zh">Agent 按场景调用标准规范生成，人类在统一工作台渲染、投票、评审与检索。</span>
-            <span lang="en">Agents publish structured pages via MCP; teams inspect, vote, review tasks, and search distilled facts in one studio.</span>
-          </p>
-        </div>
-
-        <div class="doc-tabs" role="tablist" aria-label="Document types">
-          <button type="button" class="doc-pill is-active hit-44" role="tab" aria-selected="true" data-doc-tab="report" data-tone="report">
-            <span class="tone-dot" aria-hidden="true"></span>
-            <span lang="zh">分析报告</span><span lang="en">Report</span>
-          </button>
-          <button type="button" class="doc-pill hit-44" role="tab" aria-selected="false" data-doc-tab="architecture" data-tone="arch">
-            <span class="tone-dot" aria-hidden="true"></span>
-            <span lang="zh">系统架构图</span><span lang="en">Architecture</span>
-          </button>
-          <button type="button" class="doc-pill hit-44" role="tab" aria-selected="false" data-doc-tab="flowchart" data-tone="flow">
-            <span class="tone-dot" aria-hidden="true"></span>
-            <span lang="zh">业务流程图</span><span lang="en">Flowchart</span>
-          </button>
-          <button type="button" class="doc-pill hit-44" role="tab" aria-selected="false" data-doc-tab="knowledge" data-tone="book">
-            <span class="tone-dot" aria-hidden="true"></span>
-            <span lang="zh">知识方案</span><span lang="en">Knowledge</span>
-          </button>
-          <button type="button" class="doc-pill hit-44" role="tab" aria-selected="false" data-doc-tab="api_doc" data-tone="api">
-            <span class="tone-dot" aria-hidden="true"></span>
-            <span lang="zh">接口契约</span><span lang="en">API Doc</span>
-          </button>
-          <button type="button" class="doc-pill hit-44" role="tab" aria-selected="false" data-doc-tab="vote" data-tone="vote">
-            <span class="tone-dot" aria-hidden="true"></span>
-            <span lang="zh">方案投票</span><span lang="en">Vote</span>
-          </button>
-          <button type="button" class="doc-pill hit-44" role="tab" aria-selected="false" data-doc-tab="general" data-tone="form">
-            <span class="tone-dot" aria-hidden="true"></span>
-            <span lang="zh">信息收集表单</span><span lang="en">Form</span>
-          </button>
-          <button type="button" class="doc-pill hit-44" role="tab" aria-selected="false" data-doc-tab="task_tree" data-tone="task">
-            <span class="tone-dot" aria-hidden="true"></span>
-            <span lang="zh">任务拆解树</span><span lang="en">Task Tree</span>
-          </button>
-          <button type="button" class="doc-pill hit-44" role="tab" aria-selected="false" data-doc-tab="kb" data-tone="aikb">
-            <span class="tone-dot" aria-hidden="true"></span>
-            <span lang="zh">AI 提炼知识库</span><span lang="en">AI Knowledge Base</span>
-          </button>
-        </div>
-
-        <div class="doc-stage" id="doc-stage" data-active-doc="report">
-          <article class="doc-detail" data-doc-panel="report" data-tone="report">
-            <div class="doc-detail-copy">
-              <div class="doc-meta-bar">
-                <span class="tone-chip" data-tone="report"><code>report</code></span>
-                <span class="mode-chip"><span lang="zh">只读渲染</span><span lang="en">Read-only render</span></span>
-              </div>
-              <p class="doc-headline"><span lang="zh">分析与评测报告</span><span lang="en">Analysis &amp; metric reports</span></p>
-              <dl class="doc-specs">
-                <div>
-                  <dt><span lang="zh">Agent 发布</span><span lang="en">Agent publishes</span></dt>
-                  <dd><span lang="zh">基于 OpenUI 组件语言生成指标卡、对比图表与结构化摘要，支持最多 4 项卡片关键数字。</span><span lang="en">OpenUI stat cards, bar/line charts, and up to 4 highlight KPIs directly from findings.</span></dd>
-                </div>
-                <div>
-                  <dt><span lang="zh">团队交互</span><span lang="en">Team interaction</span></dt>
-                  <dd><span lang="zh">在画廊式阅读页直接查看图表、切换历史版本并追踪关联需求，无需手动排版。</span><span lang="en">Browse live-rendered charts, inspect version diffs, and trace linked stories in the browser.</span></dd>
-                </div>
-              </dl>
-            </div>
-            <div class="doc-schematic sch-report" aria-hidden="true">
-              <div class="sch-kpi-row">
-                <div class="sch-kpi"><span class="sch-k-val">99.4%</span><span class="sch-k-lbl">PASS</span></div>
-                <div class="sch-kpi"><span class="sch-k-val">18.2ms</span><span class="sch-k-lbl">P95</span></div>
-              </div>
-              <div class="sch-bars">
-                <span class="sch-bar b1"></span><span class="sch-bar b2"></span><span class="sch-bar b3"></span><span class="sch-bar b4"></span><span class="sch-bar b5"></span>
-              </div>
-            </div>
-          </article>
-
-          <article class="doc-detail" data-doc-panel="architecture" data-tone="arch">
-            <div class="doc-detail-copy">
-              <div class="doc-meta-bar">
-                <span class="tone-chip" data-tone="arch"><code>architecture</code></span>
-                <span class="mode-chip"><span lang="zh">只读渲染</span><span lang="en">Read-only render</span></span>
-              </div>
-              <p class="doc-headline"><span lang="zh">系统架构与部署拓扑</span><span lang="en">System topology &amp; architecture</span></p>
-              <dl class="doc-specs">
-                <div>
-                  <dt><span lang="zh">Agent 发布</span><span lang="en">Agent publishes</span></dt>
-                  <dd><span lang="zh">使用 Mermaid 语法输出模块边界、服务依赖与部署拓扑，前端本地渲染。</span><span lang="en">Mermaid component boundaries, service dependencies, and deployment topologies rendered locally.</span></dd>
-                </div>
-                <div>
-                  <dt><span lang="zh">团队交互</span><span lang="en">Team interaction</span></dt>
-                  <dd><span lang="zh">放大审阅拓扑、复制代码块或通过临时链接分享给跨团队评审人。</span><span lang="en">Inspect crisp diagrams, copy source blocks, or share externally with expiring review links.</span></dd>
-                </div>
-              </dl>
-            </div>
-            <div class="doc-schematic sch-arch" aria-hidden="true">
-              <div class="sch-node">MCP</div>
-              <span class="sch-wire"></span>
-              <div class="sch-node is-accent">Relay</div>
-              <span class="sch-wire"></span>
-              <div class="sch-node">PG 17</div>
-            </div>
-          </article>
-
-          <article class="doc-detail" data-doc-panel="flowchart" data-tone="flow">
-            <div class="doc-detail-copy">
-              <div class="doc-meta-bar">
-                <span class="tone-chip" data-tone="flow"><code>flowchart</code></span>
-                <span class="mode-chip"><span lang="zh">只读渲染</span><span lang="en">Read-only render</span></span>
-              </div>
-              <p class="doc-headline"><span lang="zh">业务流程与排障路径</span><span lang="en">Workflows &amp; runbook flowcharts</span></p>
-              <dl class="doc-specs">
-                <div>
-                  <dt><span lang="zh">Agent 发布</span><span lang="en">Agent publishes</span></dt>
-                  <dd><span lang="zh">梳理代码里的状态机、请求链路与异常处理分支，打包成直观流程图。</span><span lang="en">Maps real code state machines, request lifecycles, and incident branches into clear flowcharts.</span></dd>
-                </div>
-                <div>
-                  <dt><span lang="zh">团队交互</span><span lang="en">Team interaction</span></dt>
-                  <dd><span lang="zh">按步骤核对条件分支，确认上线前无遗漏边界情况。</span><span lang="en">Verify each branch condition and edge path together before shipping changes.</span></dd>
-                </div>
-              </dl>
-            </div>
-            <div class="doc-schematic sch-flow" aria-hidden="true">
-              <div class="sch-step">Input</div>
-              <div class="sch-branch">
-                <span>Auth OK</span>
-                <span>Deny 403</span>
-              </div>
-              <div class="sch-step is-accent">Commit</div>
-            </div>
-          </article>
-
-          <article class="doc-detail" data-doc-panel="knowledge" data-tone="book">
-            <div class="doc-detail-copy">
-              <div class="doc-meta-bar">
-                <span class="tone-chip" data-tone="book"><code>knowledge</code></span>
-                <span class="mode-chip"><span lang="zh">自动目录</span><span lang="en">Auto TOC</span></span>
-              </div>
-              <p class="doc-headline"><span lang="zh">工程规范与技术方案文档</span><span lang="en">Specs, RFCs &amp; technical guides</span></p>
-              <dl class="doc-specs">
-                <div>
-                  <dt><span lang="zh">Agent 发布</span><span lang="en">Agent publishes</span></dt>
-                  <dd><span lang="zh">长篇 Markdown 技术方案、设计规范与操作手册，保持 80ch 舒适阅读行宽。</span><span lang="en">Structured long-form Markdown specs and runbooks formatted at an 80ch reading measure.</span></dd>
-                </div>
-                <div>
-                  <dt><span lang="zh">团队交互</span><span lang="en">Team interaction</span></dt>
-                  <dd><span lang="zh">自动抽取二级/三级标题生成左侧跳转目录，并支持评论和版本对比。</span><span lang="en">Automatic left-rail table of contents, threaded comments, and full edit history.</span></dd>
-                </div>
-              </dl>
-            </div>
-            <div class="doc-schematic sch-book" aria-hidden="true">
-              <div class="sch-toc"><span></span><span></span><span></span></div>
-              <div class="sch-prose"><span></span><span></span><span></span><span></span></div>
-            </div>
-          </article>
-
-          <article class="doc-detail" data-doc-panel="api_doc" data-tone="api">
-            <div class="doc-detail-copy">
-              <div class="doc-meta-bar">
-                <span class="tone-chip" data-tone="api"><code>api_doc</code></span>
-                <span class="mode-chip"><span lang="zh">多语言生成</span><span lang="en">Code gen</span></span>
-              </div>
-              <p class="doc-headline"><span lang="zh">OpenAPI 与结构化接口契约</span><span lang="en">HTTP &amp; OpenAPI contracts</span></p>
-              <dl class="doc-specs">
-                <div>
-                  <dt><span lang="zh">Agent 发布</span><span lang="en">Agent publishes</span></dt>
-                  <dd><span lang="zh">直接传入 OpenAPI 3.x / Swagger 2.0 JSON 或结构化端点定义，自动解析参数与响应。</span><span lang="en">Accepts OpenAPI 3.x, Swagger 2.0 JSON, or structured schema specs directly from your codebase.</span></dd>
-                </div>
-                <div>
-                  <dt><span lang="zh">团队交互</span><span lang="en">Team interaction</span></dt>
-                  <dd><span lang="zh">联调方无需翻源码，在网页查看请求字段、错误码并一键生成多语言调用代码。</span><span lang="en">Inspect request/response schemas and copy multi-language client examples right in the page.</span></dd>
-                </div>
-              </dl>
-            </div>
-            <div class="doc-schematic sch-api" aria-hidden="true">
-              <div class="sch-endpoint"><span class="sch-method">POST</span><code>/api/pages</code></div>
-              <div class="sch-fields"><code>page_type: string</code><code>visibility: project</code></div>
-            </div>
-          </article>
-
-          <article class="doc-detail" data-doc-panel="vote" data-tone="vote">
-            <div class="doc-detail-copy">
-              <div class="doc-meta-bar">
-                <span class="tone-chip" data-tone="vote"><code>vote</code></span>
-                <span class="mode-chip mode-live"><span lang="zh">实时收集与长轮询</span><span lang="en">Live long-poll</span></span>
-              </div>
-              <p class="doc-headline"><span lang="zh">技术选型与方案表决</span><span lang="en">Architecture polls &amp; sign-offs</span></p>
-              <dl class="doc-specs">
-                <div>
-                  <dt><span lang="zh">Agent 发布</span><span lang="en">Agent publishes</span></dt>
-                  <dd><span lang="zh">发布选项、截止时间与参与群体，随后调用 get_responses 长轮询等待结果。</span><span lang="en">Publishes options, deadline, and target group, then calls get_responses to wait for votes.</span></dd>
-                </div>
-                <div>
-                  <dt><span lang="zh">团队交互</span><span lang="en">Team interaction</span></dt>
-                  <dd><span lang="zh">团队在浏览器点选投票，实时查看得票比例与逐条明细，支持导出 CSV。</span><span lang="en">Click options in the browser, see proportional bars animate live, and export CSV anytime.</span></dd>
-                </div>
-              </dl>
-            </div>
-            <div class="doc-schematic sch-vote" aria-hidden="true">
-              <div class="sch-vote-row"><span class="sch-vf v1"></span><span>68%</span></div>
-              <div class="sch-vote-row"><span class="sch-vf v2"></span><span>32%</span></div>
-            </div>
-          </article>
-
-          <article class="doc-detail" data-doc-panel="general" data-tone="form">
-            <div class="doc-detail-copy">
-              <div class="doc-meta-bar">
-                <span class="tone-chip" data-tone="form"><code>general</code></span>
-                <span class="mode-chip mode-live"><span lang="zh">结构化填报</span><span lang="en">Form collection</span></span>
-              </div>
-              <p class="doc-headline"><span lang="zh">信息收集与评审问卷表单</span><span lang="en">Structured intake &amp; review forms</span></p>
-              <dl class="doc-specs">
-                <div>
-                  <dt><span lang="zh">Agent 发布</span><span lang="en">Agent publishes</span></dt>
-                  <dd><span lang="zh">组装输入框、下拉、多选与校验规则，通过 MCP 结构化收集团队填写记录。</span><span lang="en">Publishes text, select, and multi-choice fields; retrieves structured submissions via MCP.</span></dd>
-                </div>
-                <div>
-                  <dt><span lang="zh">团队交互</span><span lang="en">Team interaction</span></dt>
-                  <dd><span lang="zh">每位成员可按版本提交，外部合作方也可凭临时链接免登录完成填写。</span><span lang="en">Members submit per revision; external guests fill forms cleanly through temporary share links.</span></dd>
-                </div>
-              </dl>
-            </div>
-            <div class="doc-schematic sch-form" aria-hidden="true">
-              <div class="sch-input-line"></div>
-              <div class="sch-input-line short"></div>
-              <div class="sch-submit-pill">Submit</div>
-            </div>
-          </article>
-
-          <article class="doc-detail" data-doc-panel="task_tree" data-tone="task">
-            <div class="doc-detail-copy">
-              <div class="doc-meta-bar">
-                <span class="tone-chip" data-tone="task"><code>task_tree</code></span>
-                <span class="mode-chip mode-live"><span lang="zh">多级自评与验收</span><span lang="en">Nested review</span></span>
-              </div>
-              <p class="doc-headline"><span lang="zh">多级 Agent 与团队协同任务树</span><span lang="en">Multi-level collaborative task trees</span></p>
-              <dl class="doc-specs">
-                <div>
-                  <dt><span lang="zh">Agent 发布</span><span lang="en">Agent publishes</span></dt>
-                  <dd><span lang="zh">支持最多 6 层、500 节点的树状任务拆解，用 update_task 逐项汇报验证链接。</span><span lang="en">Up to 6 nesting levels and 500 nodes; agents submit evidence URLs via update_task.</span></dd>
-                </div>
-                <div>
-                  <dt><span lang="zh">团队交互</span><span lang="en">Team interaction</span></dt>
-                  <dd><span lang="zh">评审人逐项通过或附理由驳回，发布者与管理员在子任务完成时也可直接设为完成。</span><span lang="en">Reviewers approve or reject with notes; publishers and admins can also mark items Done directly.</span></dd>
-                </div>
-              </dl>
-            </div>
-            <div class="doc-schematic sch-tree" aria-hidden="true">
-              <div class="sch-t-row done"><span></span><code>done</code></div>
-              <div class="sch-t-row child rev"><span></span><code>in_review</code></div>
-            </div>
-          </article>
-
-          <article class="doc-detail" data-doc-panel="kb" data-tone="aikb">
-            <div class="doc-detail-copy">
-              <div class="doc-meta-bar">
-                <span class="tone-chip" data-tone="aikb"><code>kb</code></span>
-                <span class="mode-chip"><span lang="zh">大模型事实提炼</span><span lang="en">LLM distillation</span></span>
-              </div>
-              <p class="doc-headline"><span lang="zh">项目与工作区 AI 提炼知识库</span><span lang="en">Fact-distilled AI Knowledge Base</span></p>
-              <dl class="doc-specs">
-                <div>
-                  <dt><span lang="zh">Agent 读写</span><span lang="en">Agent reads &amp; submits</span></dt>
-                  <dd><span lang="zh">自动从已完成需求、关闭的 Bug 与页面提炼只含事实的要点，Agent 可通过 search_knowledge 检索复用。</span><span lang="en">Distills completed stories, closed bugs, and pages into factual entries searchable via search_knowledge.</span></dd>
-                </div>
-                <div>
-                  <dt><span lang="zh">团队交互</span><span lang="en">Team interaction</span></dt>
-                  <dd><span lang="zh">支持直接导入本地文本与人工修订，每条要点均可追溯到原始需求、Bug 或文档。</span><span lang="en">Import text or edit summaries in the browser, with traceable links back to source items.</span></dd>
-                </div>
-              </dl>
-            </div>
-            <div class="doc-schematic sch-kb" aria-hidden="true">
-              <div class="sch-kb-tag">STORY-42</div>
-              <div class="sch-kb-tag">BUG-19</div>
-              <div class="sch-kb-lines"><span></span><span></span></div>
-            </div>
-          </article>
-        </div>
-      </div>
+  <div class="gallery-layout">
+    <div class="gallery-rail" role="tablist" aria-label="Product showcase scenes">
+      <button type="button" class="gallery-tab is-active hit-44" role="tab" aria-selected="true" data-gallery-idx="0">
+        <span class="tone-dot" data-tone="report" aria-hidden="true"></span>
+        <span class="gallery-tab-copy">
+          <span class="gallery-tab-title"><span lang="zh">项目文档中心</span><span lang="en">Document Hub</span></span>
+          <code>/:org/:project/board</code>
+        </span>
+      </button>
+      <button type="button" class="gallery-tab hit-44" role="tab" aria-selected="false" data-gallery-idx="1">
+        <span class="tone-dot" data-tone="report" aria-hidden="true"></span>
+        <span class="gallery-tab-copy">
+          <span class="gallery-tab-title"><span lang="zh">OpenUI 交互报告</span><span lang="en">Interactive Report</span></span>
+          <code>/:org/:project/:id</code>
+        </span>
+      </button>
+      <button type="button" class="gallery-tab hit-44" role="tab" aria-selected="false" data-gallery-idx="2">
+        <span class="tone-dot" data-tone="arch" aria-hidden="true"></span>
+        <span class="gallery-tab-copy">
+          <span class="gallery-tab-title"><span lang="zh">系统架构图</span><span lang="en">Architecture Diagram</span></span>
+          <code>/:org/:project/:id</code>
+        </span>
+      </button>
+      <button type="button" class="gallery-tab hit-44" role="tab" aria-selected="false" data-gallery-idx="3">
+        <span class="tone-dot" data-tone="vote" aria-hidden="true"></span>
+        <span class="gallery-tab-copy">
+          <span class="gallery-tab-title"><span lang="zh">投票收集与结果</span><span lang="en">Vote Results</span></span>
+          <code>/:org/:project/:id/results</code>
+        </span>
+      </button>
+      <button type="button" class="gallery-tab hit-44" role="tab" aria-selected="false" data-gallery-idx="4">
+        <span class="tone-dot" data-tone="task" aria-hidden="true"></span>
+        <span class="gallery-tab-copy">
+          <span class="gallery-tab-title"><span lang="zh">层级任务树与评审</span><span lang="en">Task Tree &amp; Review</span></span>
+          <code>/:org/:project/:id</code>
+        </span>
+      </button>
+      <button type="button" class="gallery-tab hit-44" role="tab" aria-selected="false" data-gallery-idx="5">
+        <span class="tone-dot" data-tone="api" aria-hidden="true"></span>
+        <span class="gallery-tab-copy">
+          <span class="gallery-tab-title"><span lang="zh">需求管理</span><span lang="en">Stories</span></span>
+          <code>/:org/:project/stories</code>
+        </span>
+      </button>
+      <button type="button" class="gallery-tab hit-44" role="tab" aria-selected="false" data-gallery-idx="6">
+        <span class="tone-dot" data-tone="vote" aria-hidden="true"></span>
+        <span class="gallery-tab-copy">
+          <span class="gallery-tab-title"><span lang="zh">BUG / 反馈</span><span lang="en">Bugs &amp; Feedback</span></span>
+          <code>/:org/:project/bugs</code>
+        </span>
+      </button>
+      <button type="button" class="gallery-tab hit-44" role="tab" aria-selected="false" data-gallery-idx="7">
+        <span class="tone-dot" data-tone="aikb" aria-hidden="true"></span>
+        <span class="gallery-tab-copy">
+          <span class="gallery-tab-title"><span lang="zh">AI 提炼知识库</span><span lang="en">AI Knowledge Base</span></span>
+          <code>/:org/:project/kb</code>
+        </span>
+      </button>
+      <button type="button" class="gallery-tab hit-44" role="tab" aria-selected="false" data-gallery-idx="8">
+        <span class="tone-dot" data-tone="form" aria-hidden="true"></span>
+        <span class="gallery-tab-copy">
+          <span class="gallery-tab-title"><span lang="zh">数据统计与暗色模式</span><span lang="en">Stats &amp; Dark Mode</span></span>
+          <code>/:org/:project/stats</code>
+        </span>
+      </button>
     </div>
 
-    <div class="col-5 stacked-cards">
-      <article class="studio-card studio-float info-card">
-        <div class="info-card-body">
-          <h3>
-            <span lang="zh">两级空间与跨工作区迁移</span>
-            <span lang="en">Two-tier space &amp; workspace transfer</span>
-          </h3>
-          <p>
-            <span lang="zh">第一级工作区统管项目大厅、成员与权限边界，0 项目时自动门控引导；项目及关联文档支持单条或批量跨工作区迁移，链接与历史评论完整保留。</span>
-            <span lang="en">Workspaces govern the project lobby, members, and zero-project onboarding guardrails. Projects and documents move singly or in batches across workspaces without broken links.</span>
-          </p>
-          <div class="mini-schematic space-schematic" aria-hidden="true">
-            <div class="space-tier">
-              <span class="tier-label"><span lang="zh">工作区层</span><span lang="en">Workspace</span></span>
-              <span class="tier-pill"><span lang="zh">项目大厅 + 成员池</span><span lang="en">Projects &amp; Members</span></span>
+    <div class="gallery-stage">
+      <div class="bezel-shell">
+        <div class="bezel-core gallery-stage-core">
+          <div class="browser-chrome">
+            <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="browser-url"><code id="showcase-url">kanban.acme.dev/acme/nexus/board</code></span>
+            <div class="sub-shot-switch" id="showcase-theme-sub" hidden>
+              <button type="button" class="sub-shot-btn is-active" data-sub-shot="stats"><span lang="zh">数据统计</span><span lang="en">Stats</span></button>
+              <button type="button" class="sub-shot-btn" data-sub-shot="dark"><span lang="zh">暗色模式</span><span lang="en">Dark Mode</span></button>
             </div>
-            <div class="space-tier">
-              <span class="tier-label"><span lang="zh">项目层</span><span lang="en">Project</span></span>
-              <span class="tier-pill is-accent"><span lang="zh">文档 / 需求 / BUG</span><span lang="en">Docs / Stories / Bugs</span></span>
-            </div>
+            <button type="button" class="zoom-btn" id="showcase-zoom-btn" aria-label="放大查看当前截图" data-label-zh="放大查看当前截图" data-label-en="Open full-resolution preview">
+              <svg class="ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/>
+              </svg>
+              <span lang="zh">放大</span><span lang="en">Zoom</span>
+            </button>
           </div>
-        </div>
-      </article>
 
-      <article class="bezel-shell">
-        <div class="bezel-core studio-float info-card">
-          <div class="info-card-body">
-            <h3>
-              <span lang="zh">需求管理与 BUG 严格分治</span>
-              <span lang="en">Strict separation of Stories &amp; Bugs</span>
-            </h3>
-            <p>
-              <span lang="zh">/stories 专注需求规划、自定义阶段与排查，服务端在分页与统计前排除内置 Bug；/bugs 独立跟踪严重程度、复现环境与 Git 分支提交，两类入口与统计互不混入。</span>
-              <span lang="en">/stories filters out built-in bugs before server counting and pagination; /bugs tracks severity, reproduction context, and Git commits in dedicated views and analytics.</span>
-            </p>
-            <div class="boundary-grid" aria-hidden="true">
-              <div class="boundary-box">
-                <span class="boundary-path">/stories</span>
-                <span class="boundary-desc"><span lang="zh">需求流转与阶段</span><span lang="en">Stages &amp; delivery</span></span>
+          <button type="button" class="gallery-viewport" id="showcase-img-btn" aria-label="点击放大查看截图" data-label-zh="点击放大查看截图" data-label-en="Click to open screenshot in lightbox">
+            <img id="showcase-img" src="assets/screenshots/01-documents-hub.webp" width="1800" height="1125" alt="Team Kanban 项目文档中心：悬浮毛玻璃侧岛展示 8+1 文档树与发布态卡片">
+          </button>
+
+          <div class="gallery-caption" id="gallery-caption" data-active-meta="0">
+            <div class="gallery-meta" data-gallery-meta="0">
+              <div class="gallery-meta-top">
+                <h3><span lang="zh">项目文档中心 · 8+1 文档树</span><span lang="en">Project Document Hub · 8+1 doc tree</span></h3>
+                <span class="path-pill"><code>/:org/:project/board</code></span>
               </div>
-              <div class="boundary-box is-bug">
-                <span class="boundary-path">/bugs</span>
-                <span class="boundary-desc"><span lang="zh">严重度与 Git 元数据</span><span lang="en">Severity &amp; Git meta</span></span>
+              <p><span lang="zh">左侧悬浮毛玻璃侧岛按 8 个文档小类与 AI 知识库实时计数，主画布一眼区分待评审任务树、等你填写表单与已投方案。</span><span lang="en">A floating frosted sidebar counts every document category plus the AI Knowledge Base, while cards highlight pending reviews, forms, and live votes.</span></p>
+            </div>
+            <div class="gallery-meta" data-gallery-meta="1">
+              <div class="gallery-meta-top">
+                <h3><span lang="zh">OpenUI 交互式报告</span><span lang="en">OpenUI interactive reports</span></h3>
+                <span class="path-pill"><code>/:org/:project/:id</code></span>
               </div>
+              <p><span lang="zh">Agent 直接输出 P99 延迟、吞吐趋势柱状图、通道环形占比与分位表格；顶部默认折叠页面信息栏，阅读画幅通透宽敞。</span><span lang="en">Agents render KPI tiles, trend bars, donut breakdowns, and latency tables directly, with the page info rail collapsed by default for clean reading.</span></p>
+            </div>
+            <div class="gallery-meta" data-gallery-meta="2">
+              <div class="gallery-meta-top">
+                <h3><span lang="zh">系统架构图与 Mermaid 拓扑</span><span lang="en">Architecture diagrams &amp; Mermaid</span></h3>
+                <span class="path-pill"><code>/:org/:project/:id</code></span>
+              </div>
+              <p><span lang="zh">前端本地渲染 Mermaid 架构与部署拓扑，不请求外部 CDN；支持全屏放大检查连线、收藏与通过临时链接分享给跨团队评审人。</span><span lang="en">Locally rendered Mermaid topologies with zero external CDN requests, supporting full-screen zoom, favorites, and expiring review links.</span></p>
+            </div>
+            <div class="gallery-meta" data-gallery-meta="3">
+              <div class="gallery-meta-top">
+                <h3><span lang="zh">投票收集与实时结果明细</span><span lang="en">Live vote tallies &amp; CSV export</span></h3>
+                <span class="path-pill"><code>/:org/:project/:id/results</code></span>
+              </div>
+              <p><span lang="zh">实时汇总候选方案占比与逐条技术理由，支持一键导出 CSV；结果面板同步提示外部提交内容仅作数据展示，防范提示词注入。</span><span lang="en">Aggregates option shares alongside every rationale with one-click CSV export, plus explicit prompt-injection framing for untrusted submissions.</span></p>
+            </div>
+            <div class="gallery-meta" data-gallery-meta="4">
+              <div class="gallery-meta-top">
+                <h3><span lang="zh">层级任务树与评审验收</span><span lang="en">Nested task trees &amp; reviews</span></h3>
+                <span class="path-pill"><code>/:org/:project/:id</code></span>
+              </div>
+              <p><span lang="zh">支持里程碑与多层子任务拆解，按「我负责的 / 待我评审 / 被驳回 / 未完成」筛选；Agent 提交完成说明与报告链接后由团队验收。</span><span lang="en">Milestones and multi-level subtasks filterable by assignee, pending review, or rejected items, with evidence links ready for human sign-off.</span></p>
+            </div>
+            <div class="gallery-meta" data-gallery-meta="5">
+              <div class="gallery-meta-top">
+                <h3><span lang="zh">需求管理（独立业务入口）</span><span lang="en">Stories (dedicated track)</span></h3>
+                <span class="path-pill"><code>/:org/:project/stories</code></span>
+              </div>
+              <p><span lang="zh">专注需求与异常排查的阶段推进，呈现圆点阶段进度、优先级与指派对象；服务端筛选确保缺陷数据绝不混入需求列表。</span><span lang="en">Tracks requirements and investigations with stage dot progress, priority, and assignees, excluding Bugs on the server before pagination.</span></p>
+            </div>
+            <div class="gallery-meta" data-gallery-meta="6">
+              <div class="gallery-meta-top">
+                <h3><span lang="zh">BUG / 反馈（独立业务入口）</span><span lang="en">Bugs &amp; feedback (dedicated track)</span></h3>
+                <span class="path-pill"><code>/:org/:project/bugs</code></span>
+              </div>
+              <p><span lang="zh">独立汇总待处理、处理中、已修复与致命未解决数量；支持区分网页与 MCP/API 外部反馈来源，并展示代码分支与 commit。</span><span lang="en">Tracks open, in-progress, fixed, and critical counts separately, filtering web vs MCP/API feedback with captured Git branch and commit metadata.</span></p>
+            </div>
+            <div class="gallery-meta" data-gallery-meta="7">
+              <div class="gallery-meta-top">
+                <h3><span lang="zh">AI 提炼知识库</span><span lang="en">Fact-distilled AI Knowledge Base</span></h3>
+                <span class="path-pill"><code>/:org/:project/kb</code></span>
+              </div>
+              <p><span lang="zh">将项目需求、已修 Bug、协作文档与成员手动提交沉淀为只含事实要点的卡片，支持按来源筛选与关键词回车检索。</span><span lang="en">Distills stories, resolved bugs, docs, and member notes into concise factual cards with source filters and instant keyword search.</span></p>
+            </div>
+            <div class="gallery-meta" data-gallery-meta="8">
+              <div class="gallery-meta-top">
+                <h3><span lang="zh">数据统计与全站暗色模式</span><span lang="en">Analytics &amp; obsidian dark mode</span></h3>
+                <span class="path-pill"><code>/:org/:project/stats</code></span>
+              </div>
+              <p><span lang="zh">提供个人与系统双视角统计（发布量、回复、投票参与率、交付与修复时长），亮色与暗色双主题均通过 WCAG 对比度校验。</span><span lang="en">Personal and system analytics across publishing, replies, poll participation, and cycle times, paired with a WCAG-verified obsidian dark theme.</span></p>
             </div>
           </div>
         </div>
-      </article>
+      </div>
     </div>
   </div>
 </section>
 
+<!-- Section 3: 两级架构与需求 / BUG 严格分治 -->
+<section class="section wrap" id="architecture">
+  <div class="section-head">
+    <p class="eyebrow"><span lang="zh">两级结构与产品边界</span><span lang="en">Hierarchy &amp; boundaries</span></p>
+    <h2>
+      <span lang="zh">工作区统筹项目，需求与 BUG 永远清晰分治</span>
+      <span lang="en">Workspaces govern projects. Stories and Bugs stay separate.</span>
+    </h2>
+  </div>
+
+  <!-- 上半区：清晰层级轨 + 近期关键体验升级 -->
+  <div class="arch-band">
+    <div class="hierarchy-flow" aria-label="Workspace to Project to three pillars hierarchy">
+      <div class="hier-node">
+        <span class="hier-step">01</span>
+        <strong><span lang="zh">工作区 Workspace</span><span lang="en">Workspace</span></strong>
+        <span><span lang="zh">项目大厅、成员池与 0 项目门控</span><span lang="en">Project lobby, members &amp; onboarding gate</span></span>
+      </div>
+      <span class="hier-arrow" aria-hidden="true">→</span>
+      <div class="hier-node">
+        <span class="hier-step">02</span>
+        <strong><span lang="zh">项目 Project</span><span lang="en">Project</span></strong>
+        <span><span lang="zh">数据与访问权限按项目严格隔离</span><span lang="en">Strictly scoped data &amp; role access</span></span>
+      </div>
+      <span class="hier-arrow" aria-hidden="true">→</span>
+      <div class="hier-node is-accent">
+        <span class="hier-step">03</span>
+        <strong><span lang="zh">三大协作支柱</span><span lang="en">Three pillars</span></strong>
+        <span><span lang="zh">项目文档 (8小类 C 位) · 需求管理 · BUG 反馈</span><span lang="en">Docs (8 types) · Stories · Bugs</span></span>
+      </div>
+    </div>
+
+    <div class="version-notes">
+      <div class="v-note">
+        <span class="v-tag">v2.15</span>
+        <p><span lang="zh"><strong>个人收藏夹</strong>：支持跨文档、需求与 Bug 一键收藏，从侧栏 <code>/favorites</code> 直达常看页面。</span><span lang="en"><strong>Personal favorites</strong>: bookmark docs, stories, and bugs across projects from <code>/favorites</code>.</span></p>
+      </div>
+      <div class="v-note">
+        <span class="v-tag">v2.16</span>
+        <p><span lang="zh"><strong>规范化路径</strong>：统一采用 <code>/:org/:project/...</code>，URL 自带工作区与项目上下文。</span><span lang="en"><strong>Canonical URLs</strong>: every route carries <code>/:org/:project/...</code> context for reliable sharing.</span></p>
+      </div>
+      <div class="v-note">
+        <span class="v-tag">v2.16</span>
+        <p><span lang="zh"><strong>阅读降噪</strong>：详情页默认折叠右侧页面信息栏，给报告、架构图与任务树留足完整画幅。</span><span lang="en"><strong>Calmer reading</strong>: the page metadata sidebar starts collapsed so diagrams and reports breathe.</span></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 下半区：需求 vs BUG 真机对照 -->
+  <div class="compare-grid">
+    <article class="studio-card compare-card compare-story">
+      <div class="compare-head">
+        <div>
+          <span class="item-key key-story">/:org/:project/stories</span>
+          <h3><span lang="zh">需求管理</span><span lang="en">Stories</span></h3>
+        </div>
+        <span class="state-chip state-indigo"><span lang="zh">排除内置 Bug</span><span lang="en">Excludes Bugs</span></span>
+      </div>
+      <button type="button" class="compare-thumb-btn" data-lightbox-src="assets/screenshots/06-stories.webp" data-lightbox-url="kanban.acme.dev/acme/nexus/stories" data-lightbox-title-zh="需求管理列表" data-lightbox-title-en="Stories view" aria-label="放大查看需求管理截图" data-label-zh="放大查看需求管理截图" data-label-en="Open Stories screenshot">
+        <img src="assets/screenshots/06-stories.webp" width="1800" height="1125" alt="Team Kanban 需求管理界面：阶段圆点进度、优先级、指派与独立新建需求按钮">
+      </button>
+      <ul class="compare-list">
+        <li><span lang="zh">服务端在计数与分页前排除 <code>builtin=bug</code>，绝不混入缺陷。</span><span lang="en">Filters out <code>builtin=bug</code> server-side before counts and pagination.</span></li>
+        <li><span lang="zh">保留需求、异常排查与自定义非 Bug 类型，使用独立新建表单。</span><span lang="en">Keeps stories, investigations, and custom non-Bug types with a dedicated form.</span></li>
+        <li><span lang="zh">展示阶段圆点进度、期望完成时间、指派与独立交付统计口径。</span><span lang="en">Shows stage dot progress, target dates, assignees, and separate delivery stats.</span></li>
+      </ul>
+    </article>
+
+    <article class="studio-card compare-card compare-bug">
+      <div class="compare-head">
+        <div>
+          <span class="item-key key-bug">/:org/:project/bugs</span>
+          <h3><span lang="zh">BUG / 反馈</span><span lang="en">Bugs &amp; Feedback</span></h3>
+        </div>
+        <span class="state-chip state-coral"><span lang="zh">独立缺陷口径</span><span lang="en">Bug-only track</span></span>
+      </div>
+      <button type="button" class="compare-thumb-btn" data-lightbox-src="assets/screenshots/07-bugs.webp" data-lightbox-url="kanban.acme.dev/acme/nexus/bugs" data-lightbox-title-zh="BUG / 反馈管理" data-lightbox-title-en="Bugs &amp; Feedback view" aria-label="放大查看 BUG / 反馈截图" data-label-zh="放大查看 BUG / 反馈截图" data-label-en="Open Bugs screenshot">
+        <img src="assets/screenshots/07-bugs.webp" width="1800" height="1125" alt="Team Kanban BUG 与反馈界面：待处理与致命未解决计数、严重程度、来源与 Git 分支 commit">
+      </button>
+      <ul class="compare-list">
+        <li><span lang="zh">顶部独立统计待处理、处理中、已修复、已关闭与致命未解决。</span><span lang="en">Dedicated counters for open, in-progress, fixed, closed, and critical bugs.</span></li>
+        <li><span lang="zh">保留严重程度、复现环境与网页 / MCP / API 外部反馈来源筛选。</span><span lang="en">Retains severity, repro environment, and web vs MCP/API source filters.</span></li>
+        <li><span lang="zh">Agent 调用 <code>create_bug</code> 自动记录当前 Git 分支与 Commit 哈希。</span><span lang="en">MCP <code>create_bug</code> captures active Git branch and commit metadata automatically.</span></li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+<!-- Section 4: 安全沙箱、IM 协同与企业运维（2×2 发丝线规格矩阵） -->
 <section class="section wrap" id="capabilities">
   <div class="section-head">
     <h2>
-      <span lang="zh">边界清晰的安全隔离，连接团队常用的沟通工具</span>
-      <span lang="en">Strict origin isolation, wired into where your team already talks.</span>
+      <span lang="zh">内建安全隔离、<span class="nowrap">IM 审批</span>与企业运维</span>
+      <span lang="en">Sandboxed rendering, IM approvals, and storage ops built in</span>
     </h2>
-    <p class="section-intro">
-      <span lang="zh">Agent 自由创作的同时，渲染沙箱、权限令牌、外部分享与 IM 审批都有明确控制边界。</span>
-      <span lang="en">Agents iterate freely inside strict domain sandboxes, scoped tokens, expiring guest links, and instant chat workflows.</span>
-    </p>
   </div>
 
-  <div class="bento-12 cap-grid">
-    <article class="studio-card studio-float cap-card col-5">
-      <h3>
-        <span lang="zh">双域名沙箱与严格 CSP</span>
-        <span lang="en">Dual-origin sandbox &amp; strict CSP</span>
-      </h3>
-      <p>
-        <span lang="zh">主工作台（dash.tkanban.com）强制严格 CSP，禁用内联脚本与外部字体；Agent 生成的自由 HTML 运行在独立源（pages.tkanban.com）的 sandbox iframe 中，完全隔离站点会话。</span>
-        <span lang="en">The main app enforces strict CSP without unsafe-inline scripts or styles, while agent-written HTML executes inside a sandboxed iframe on an isolated origin (pages.tkanban.com).</span>
-      </p>
-      <div class="origin-diagram" aria-hidden="true">
-        <div class="origin-box">
-          <code>dash.tkanban.com</code>
-          <span><span lang="zh">主应用与身份会话</span><span lang="en">App shell &amp; session</span></span>
-        </div>
-        <div class="origin-box is-sandbox">
-          <code>pages.tkanban.com</code>
-          <span><span lang="zh">sandbox iframe 隔离源</span><span lang="en">Isolated HTML sandbox</span></span>
-        </div>
+  <div class="studio-card spec-matrix">
+    <div class="spec-cell">
+      <div class="spec-icon" aria-hidden="true">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/>
+        </svg>
       </div>
-    </article>
+      <h3><span lang="zh">双域名沙箱与严格 CSP</span><span lang="en">Dual-origin sandbox &amp; strict CSP</span></h3>
+      <p><span lang="zh">应用主域 <code>kanban.example.com</code> 禁内联脚本与外网资源请求；Agent 自由 HTML 运行在独立源 <code>pages.example.com</code> 的 sandbox iframe 中，彻底隔离会话凭证。</span><span lang="en">The main app (<code>kanban.example.com</code>) forbids inline scripts and external fetches, while agent HTML executes inside a sandboxed iframe on <code>pages.example.com</code>.</span></p>
+    </div>
 
-    <article class="bezel-shell col-7">
-      <div class="bezel-core studio-float cap-card">
-        <h3>
-          <span lang="zh">企业微信与飞书机器人协同</span>
-          <span lang="en">WeCom &amp; Feishu / Lark bots</span>
-        </h3>
-        <p>
-          <span lang="zh">支持组织和项目级群机器人推送发布与 @ 提醒；个人执行 tkanban im setup 通过长连接绑定本地 Agent，可在手机端 IM 卡片直接审批敏感操作，并自动记录 Claude 与模型 Token 消耗。</span>
-          <span lang="en">Send org and project webhook alerts on publish or mention, or run tkanban im setup to link a local bot over long-connection with mobile approval cards and automatic model token accounting.</span>
-        </p>
-        <div class="im-preview" aria-hidden="true">
-          <div class="im-channels">
-            <span class="channel-pill">WeCom</span>
-            <span class="channel-pill">Feishu / Lark</span>
-            <span class="channel-pill is-mint"><span lang="zh">Token 自动计量</span><span lang="en">Token usage</span></span>
-          </div>
-          <div class="im-card-mock">
-            <div class="im-card-top">
-              <span class="im-card-title"><span lang="zh">待确认操作</span><span lang="en">Approval requested</span></span>
-              <code>create_project</code>
-            </div>
-            <div class="im-card-actions">
-              <span class="im-btn-approve"><span lang="zh">允许执行</span><span lang="en">Approve</span></span>
-              <span class="im-btn-deny"><span lang="zh">拒绝</span><span lang="en">Reject</span></span>
-            </div>
-          </div>
-        </div>
+    <div class="spec-cell">
+      <div class="spec-icon" aria-hidden="true">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+        </svg>
       </div>
-    </article>
+      <h3><span lang="zh">免登录外部分享门禁</span><span lang="en">Expiring guest share links</span></h3>
+      <p><span lang="zh">生成的 <code>/s/:token</code> 临时链接支持设置有效期、最大提交次数、访问密码以及邮箱申请审批门禁，外部评审人无需注册账号即可查看或投票。</span><span lang="en">Share <code>/s/:token</code> links with expiry dates, submission caps, passwords, or email approval so external reviewers can read or vote without an account.</span></p>
+    </div>
 
-    <article class="bezel-shell col-7">
-      <div class="bezel-core studio-float cap-card">
-        <h3>
-          <span lang="zh">免注册外部临时分享链接</span>
-          <span lang="en">Expiring guest share links</span>
-        </h3>
-        <p>
-          <span lang="zh">为外部合作方或评审人生成 /s/{token} 链接，无需注册账号即可查看报告或参与投票。支持设置过期时间、最大提交次数、访问密码，或开启邮箱申请审批门禁。</span>
-          <span lang="en">Generate /s/{token} links for outside reviewers to inspect reports or vote without signing up, guarded by expiry time, max submission caps, optional passwords, or email approval.</span>
-        </p>
-        <div class="share-gate-mock" aria-hidden="true">
-          <code class="share-url-chip">dash.tkanban.com/s/9k4m2p</code>
-          <div class="gate-rules">
-            <span class="gate-chip"><span lang="zh">7 天过期</span><span lang="en">7d expiry</span></span>
-            <span class="gate-chip"><span lang="zh">限交 20 次</span><span lang="en">Max 20 replies</span></span>
-            <span class="gate-chip is-primary"><span lang="zh">密码 / 邮箱审批</span><span lang="en">Password or email gate</span></span>
-          </div>
-        </div>
+    <div class="spec-cell">
+      <div class="spec-icon" aria-hidden="true">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
       </div>
-    </article>
+      <h3><span lang="zh">企业微信 &amp; 飞书双通道机器人</span><span lang="en">WeCom &amp; Feishu dual bots</span></h3>
+      <p><span lang="zh">支持组织/项目级推送与发布时 <code>@</code> 提醒；个人执行 <code>tkanban im setup</code> 可通过长连接绑定本地 Agent，在手机 IM 卡片直接审批操作。</span><span lang="en">Deliver org and project alerts with <code>@</code> mentions, or link a local agent via <code>tkanban im setup</code> to approve actions from mobile chat cards.</span></p>
+    </div>
 
-    <article class="studio-card studio-float cap-card col-5">
-      <h3>
-        <span lang="zh">按范围收窄的令牌与模型署名</span>
-        <span lang="en">Scoped tokens &amp; model attribution</span>
-      </h3>
-      <p>
-        <span lang="zh">个人访问令牌将 publish、read_responses 与 manage 权限拆分授权，并可收敛到单个工作区或项目；每次发布强制记录生成模型名并保留版本历史。</span>
-        <span lang="en">Personal access tokens separate publish, read_responses, and manage scopes and narrow down to an org or project. Every page stamps its authoring model and retains full version history.</span>
-      </p>
-      <div class="scope-list" aria-hidden="true">
-        <div class="scope-row"><code>scope: publish</code><span class="state-chip state-mint">Enabled</span></div>
-        <div class="scope-row"><code>scope: read_responses</code><span class="state-chip state-mint">Enabled</span></div>
-        <div class="scope-row"><code>model: Claude Sonnet 4</code><span class="state-chip state-indigo">v2</span></div>
+    <div class="spec-cell">
+      <div class="spec-icon" aria-hidden="true">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>
+        </svg>
       </div>
-    </article>
+      <h3><span lang="zh">v2.17 企业存储与精细权限</span><span lang="en">v2.17 storage ops &amp; scoped PATs</span></h3>
+      <p><span lang="zh">PAT 范围按组织/项目收窄并记录模型 Token 消耗；支持 S3/R2 SigV4 签名附件存储、后台存储占用统计、永久清理与孤儿文件扫描。</span><span lang="en">Scope PATs per org or project with model token tracking, backed by S3/R2 SigV4 attachment storage, usage stats, permanent purge, and orphan scans.</span></p>
+    </div>
   </div>
 </section>
 
+<!-- Section 5: 快速接入与 AI 提示词 -->
 <section class="section wrap" id="start">
-  <div class="bento-12 start-layout">
-    <div class="col-5 start-aside">
-      <h2>
-        <span lang="zh">三步把你的 Agent 接入看板</span>
-        <span lang="en">Connect your agent in three steps</span>
-      </h2>
+  <div class="section-head">
+    <h2>
+      <span lang="zh">用 AI 部署服务端与客户端，<br class="sm-hide">或手动三步完成接入</span>
+      <span lang="en">Deploy and connect via AI prompts, or set up manually</span>
+    </h2>
+    <p class="section-intro">
+      <span lang="zh">将下面的提示词复制给 Claude Code、Codex 或 Gemini CLI 即可按步自动完成；使用前请将示例域名 <code>https://kanban.example.com</code> 替换为你的自建服务地址。</span>
+      <span lang="en">Copy either prompt into Claude Code, Codex, or Gemini CLI for guided execution. Replace <code>https://kanban.example.com</code> with your self-hosted URL.</span>
+    </p>
+  </div>
+
+  <!-- AI 提示词双 Tab 面板：部署服务端 + 安装/升级客户端 -->
+  <div class="bezel-shell ai-prompt-shell">
+    <div class="bezel-core ai-prompt-core">
+      <div class="ai-prompt-toolbar">
+        <div class="tab-rail" role="tablist" aria-label="AI agent prompt templates">
+          <button type="button" class="tab-pill is-active hit-44" role="tab" aria-selected="true" data-prompt-tab="server">
+            <span lang="zh">部署服务端</span><span lang="en">Server Deploy Prompt</span>
+          </button>
+          <button type="button" class="tab-pill hit-44" role="tab" aria-selected="false" data-prompt-tab="client">
+            <span lang="zh">安装 / 升级客户端</span><span lang="en">Client Setup Prompt</span>
+          </button>
+        </div>
+
+        <button type="button" class="copy-btn copy-btn-light hit-44" id="ai-prompt-copy" aria-label="复制当前提示词" data-label-zh="复制当前提示词" data-label-en="Copy active prompt">
+          <svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+          <svg class="ico ico-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          <span lang="zh">复制提示词</span><span lang="en">Copy prompt</span>
+        </button>
+      </div>
+
+      <div class="prompt-panels" id="prompt-panels" data-active-prompt="server">
+        <div class="prompt-panel-body" data-prompt-panel="server">
+          <pre class="prompt-pre" lang="zh"><code>请帮我在目标 Linux 服务器上通过 Docker Compose 私有化部署 Team Kanban（开源仓库：https://github.com/longmon/tkanban）。按顺序逐步执行，每步验证后再进入下一步：
+
+1. 先向我确认以下参数后再动手：目标部署目录（默认 /opt/tkanban）、主工作台域名 PUBLIC_URL（如 https://kanban.example.com）、独立 HTML 沙箱域名 PAGES_ORIGIN（如 https://pages.example.com，必须与 PUBLIC_URL 不同源），以及部署模式（HTTPS 反向代理 Caddy/Nginx，还是内网 HTTP 直连测试）。
+2. 检查并确认服务器已安装 Docker Engine、Docker Compose v2、openssl 与 curl；缺失时先说明再询问是否安装。
+3. 从 https://github.com/longmon/tkanban 获取 deploy/compose.yml 与 deploy/.env.example 放到部署目录（compose.yml 与 .env 同级）。安全红线：如果 .env 已存在绝不覆盖；任何情况都绝不执行 docker compose down -v 以免误删 PostgreSQL 与附件数据卷。
+4. 生成固定密钥并写入 .env，执行 chmod 600 .env：PG_PASSWORD 用 openssl rand -hex 24，SECRET_KEY 用 openssl rand -hex 32（严禁在对话输出中打印这两个密钥值）；设置 KANBAN_IMAGE=ghcr.io/longmon/tkanban:latest（或我指定的版本 tag / @sha256 digest）；填入 PUBLIC_URL 与独立 PAGES_ORIGIN。
+   - HTTPS 反向代理模式：保持 BIND_HOST=127.0.0.1、COOKIE_SECURE=1、TRUST_PROXY=1，并配置 Caddy/Nginx 将 PUBLIC_URL 反向代理到 127.0.0.1:8080、PAGES_ORIGIN 反向代理到 127.0.0.1:8081（保留 Host 头）。
+   - 内网 HTTP 直连测试模式：设置 BIND_HOST=0.0.0.0、COOKIE_SECURE=0、TRUST_PROXY=0，并提醒做好防火墙限制。
+5. 拉取并启动服务：执行 docker compose -f compose.yml config --quiet &amp;&amp; docker compose -f compose.yml pull &amp;&amp; docker compose -f compose.yml up -d --no-build --wait --wait-timeout 180，然后用 curl -sf http://127.0.0.1:8080/openui/prompt.md 验证服务就绪。
+6. 引导我初始化首个超级管理员：先在 .env 临时设 ALLOW_SIGNUP=1 并重建 mcp-server，等我在浏览器完成首个账号注册后，把该邮箱加入 .env 的 SUPERADMIN_EMAILS（私有团队部署同步改回 ALLOW_SIGNUP=0），再执行 docker compose -f compose.yml up -d --no-deps --wait mcp-server 使配置生效。</code></pre>
+          <pre class="prompt-pre" lang="en"><code>Help me self-host Team Kanban (https://github.com/longmon/tkanban) on my target Linux server using Docker Compose. Execute step by step and verify each step before moving on:
+
+1. Confirm these inputs with me before making changes: deployment directory (default /opt/tkanban), primary origin PUBLIC_URL (e.g. https://kanban.example.com), isolated HTML sandbox origin PAGES_ORIGIN (e.g. https://pages.example.com, must be a separate origin), and mode (HTTPS reverse proxy via Caddy/Nginx vs private LAN direct HTTP testing).
+2. Verify that Docker Engine, Docker Compose v2, openssl, and curl are installed; ask before installing anything missing.
+3. Download deploy/compose.yml and deploy/.env.example from https://github.com/longmon/tkanban into the deployment directory (keep compose.yml alongside .env). Safety rules: never overwrite an existing .env, and never run docker compose down -v so database and upload volumes are preserved.
+4. Generate stable secrets into .env and run chmod 600 .env: PG_PASSWORD via openssl rand -hex 24 and SECRET_KEY via openssl rand -hex 32 (never print either secret in chat). Set KANBAN_IMAGE=ghcr.io/longmon/tkanban:latest (or the version tag / @sha256 digest I specify), plus PUBLIC_URL and distinct PAGES_ORIGIN.
+   - HTTPS reverse proxy mode: keep BIND_HOST=127.0.0.1, COOKIE_SECURE=1, TRUST_PROXY=1, and configure Caddy or Nginx to proxy PUBLIC_URL -&gt; 127.0.0.1:8080 and PAGES_ORIGIN -&gt; 127.0.0.1:8081 while preserving the Host header.
+   - Private LAN HTTP test mode: set BIND_HOST=0.0.0.0, COOKIE_SECURE=0, TRUST_PROXY=0, and remind me to restrict firewall access.
+5. Start the stack: run docker compose -f compose.yml config --quiet &amp;&amp; docker compose -f compose.yml pull &amp;&amp; docker compose -f compose.yml up -d --no-build --wait --wait-timeout 180, then confirm readiness with curl -sf http://127.0.0.1:8080/openui/prompt.md.
+6. Guide initial super-admin bootstrapping: temporarily set ALLOW_SIGNUP=1 and recreate mcp-server, wait for me to register the first account in the browser, add that email to SUPERADMIN_EMAILS in .env (setting ALLOW_SIGNUP=0 back for private teams), then run docker compose -f compose.yml up -d --no-deps --wait mcp-server to apply.</code></pre>
+        </div>
+
+        <div class="prompt-panel-body" data-prompt-panel="client">
+          <pre class="prompt-pre" lang="zh"><code>请帮我安装或升级 tkanban（Team Kanban 的本机命令行 + MCP 程序），并接入我的自建看板 https://kanban.example.com（使用前请先把这里的示例地址替换成实际部署地址）。按顺序做，每步做完再做下一步。只用下面给出的地址下载预编译包，不要从源码编译（不要 cargo install），不要换成别的域名或下载源；地址是内网 IP 时不要走代理（curl 加 --noproxy '*'）。
+
+1. 查最新版本：请求 https://api.github.com/repos/longmon/tkanban/releases/latest，取返回 JSON 里的 tag_name（形如 v2.17.0）。本机已装的话运行 tkanban --version 对比，版本一致就直接跳到第 5 步；版本较旧且 tkanban --help 里有 update 命令时，直接运行 tkanban update -y（它会下载本机平台的包、校验 SHA256 并替换当前程序），成功后跳到第 4 步。
+2. 下载：先取 https://github.com/longmon/tkanban/releases/download/&lt;标签&gt;/SHA256SUMS.txt，按本机系统和 CPU 从里面选包（macOS Apple 芯片选 aarch64-apple-darwin，macOS Intel 选 x86_64-apple-darwin，Linux 选 x86_64-unknown-linux-musl 或 aarch64-unknown-linux-musl，Windows 选名字带 windows 的 .zip），再下载 https://github.com/longmon/tkanban/releases/download/&lt;标签&gt;/&lt;包名&gt;，核对 SHA256 与清单一致。
+3. 安装：解压得到 tkanban（Windows 为 tkanban.exe）。已装过就替换 command -v tkanban 指向的那个文件：必须先删除旧文件、再把新文件放到同一路径（或用 mv 替换），不要用 cp 原地覆盖——macOS 上原地覆盖会让程序一启动就被系统强制结束（没有任何输出，退出码 137）；没装过就放到 ~/.local/bin（不在 PATH 里就告诉我怎么加）。macOS 上再执行 xattr -d com.apple.quarantine &lt;路径&gt;（提示没有这个属性可忽略）。
+4. 验证：tkanban --version 输出的版本应与第 1 步的标签一致。
+5. 接入（已接入就跳过）：运行 tkanban list，如果没有指向 https://kanban.example.com 的服务器，请让我自己在终端执行 tkanban add team-kanban --url https://kanban.example.com --default 并粘贴令牌——不要替我输入令牌，也不要把令牌写进命令行或文件。然后按我当前使用的 AI 客户端注册 stdio MCP 服务（命令为 tkanban 绝对路径，参数 mcp，工具超时建议设 &gt;= 60s 以覆盖 get_responses 长轮询）：
+   - Claude Code：claude mcp add team-kanban -s user -- "$(command -v tkanban)" mcp
+   - OpenAI Codex CLI：codex mcp add team-kanban -- "$(command -v tkanban)" mcp（或写入 ~/.codex/config.toml 的 [mcp_servers.team-kanban]，设 tool_timeout_sec = 60）
+   - Gemini CLI：gemini mcp add -s user team-kanban "$(command -v tkanban)" mcp
+   - Cursor / Windsurf / Antigravity / Claude Desktop / Cline / Roo Code / Kimi Code：写入对应配置文件的 mcpServers.team-kanban（command 为 tkanban 绝对路径，args 为 ["mcp"]）
+   - VS Code / GitHub Copilot（.vscode/mcp.json）：写入 servers.team-kanban（type: "stdio", command, args: ["mcp"]）；OpenCode（opencode.json）：写入 mcp.team-kanban（type: "local", command: ["&lt;tkanban路径&gt;", "mcp"], enabled: true）
+6. 最后运行 tkanban test 确认连通。如果看板是内网地址而测试报 502 或连不上，多半是请求走了本机代理：在命令前加 NO_PROXY=&lt;看板的主机或 IP&gt; 再试；确认是这个原因后，注册 MCP 时也带上它（Claude Code 加 -e NO_PROXY=&lt;看板的主机或 IP&gt;，JSON/TOML 配置写入 env.NO_PROXY）。全部完成后提醒我重启 AI 客户端（重启后新版本的工具才会生效）。</code></pre>
+          <pre class="prompt-pre" lang="en"><code>Help me install or upgrade tkanban (Team Kanban's local CLI + stdio MCP binary) and connect it to my self-hosted board at https://kanban.example.com (replace this placeholder with your real server URL first). Follow each step in order. Only download prebuilt binaries from the URLs below—do not compile from source (no cargo install) and do not switch domains; for LAN/intranet IPs, bypass proxies (curl --noproxy '*').
+
+1. Check latest version: fetch https://api.github.com/repos/longmon/tkanban/releases/latest and read tag_name (e.g. v2.17.0). If already installed, compare with tkanban --version; if current, jump to step 5. If outdated and tkanban --help lists update, run tkanban update -y (downloads, verifies SHA256, and replaces the binary), then jump to step 4.
+2. Download: fetch https://github.com/longmon/tkanban/releases/download/&lt;tag&gt;/SHA256SUMS.txt, pick the archive matching this OS/CPU (aarch64-apple-darwin / x86_64-apple-darwin for macOS, x86_64-unknown-linux-musl / aarch64-unknown-linux-musl for Linux, or the windows .zip for Windows), download https://github.com/longmon/tkanban/releases/download/&lt;tag&gt;/&lt;archive&gt;, and verify its SHA256 checksum matches.
+3. Install: extract tkanban (tkanban.exe on Windows). If already installed, replace the path returned by command -v tkanban by removing the old file first or replacing via mv—never overwrite in place with cp (on macOS in-place overwrite causes immediate SIGKILL exit 137 with no output). For fresh installs, place it in ~/.local/bin (and tell me how to add it to PATH if missing). On macOS, run xattr -d com.apple.quarantine &lt;path&gt; (safe to ignore if absent).
+4. Verify: confirm tkanban --version matches the tag from step 1.
+5. Connect (skip if already configured): run tkanban list. If https://kanban.example.com is not listed, ask me to run tkanban add team-kanban --url https://kanban.example.com --default in my terminal and paste the PAT myself—never enter tokens on my behalf or write them into commands/files. Then register the stdio MCP server using the absolute tkanban path and args ["mcp"] (tool timeout &gt;= 60s recommended for get_responses long polling):
+   - Claude Code: claude mcp add team-kanban -s user -- "$(command -v tkanban)" mcp
+   - OpenAI Codex CLI: codex mcp add team-kanban -- "$(command -v tkanban)" mcp (or [mcp_servers.team-kanban] in ~/.codex/config.toml with tool_timeout_sec = 60)
+   - Gemini CLI: gemini mcp add -s user team-kanban "$(command -v tkanban)" mcp
+   - Cursor / Windsurf / Antigravity / Claude Desktop / Cline / Roo Code / Kimi Code: add mcpServers.team-kanban (command set to absolute path, args: ["mcp"])
+   - VS Code / GitHub Copilot (.vscode/mcp.json): add servers.team-kanban (type: "stdio", command, args: ["mcp"]); OpenCode (opencode.json): add mcp.team-kanban (type: "local", command: ["&lt;tkanban-path&gt;", "mcp"], enabled: true)
+6. Run tkanban test to verify connectivity. If a LAN/private server returns 502 or fails to connect, a local proxy is likely intercepting it: retry with NO_PROXY=&lt;host_or_ip&gt; tkanban test, and once confirmed pass NO_PROXY into the MCP config (-e NO_PROXY=&lt;host_or_ip&gt; for Claude Code, env.NO_PROXY in JSON/TOML). Remind me to restart the AI client afterward so the updated tools load.</code></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="start-layout">
+    <div class="start-aside">
+      <h3>
+        <span lang="zh">手动三步接入</span>
+        <span lang="en">Or set up manually in 3 steps</span>
+      </h3>
       <p class="section-intro">
-        <span lang="zh">本机只需安装一个零依赖的 tkanban 单二进制客户端。配置文件保存在 ~/.config/team-kanban/config.toml，仓库内还可通过 tkanban init 写入默认发布目标。</span>
-        <span lang="en">Install a single standalone tkanban binary locally. Profiles live in ~/.config/team-kanban/config.toml, with optional repository defaults stored via tkanban init.</span>
+        <span lang="zh">本机仅需一个零依赖的 <code>tkanban</code> 单二进制。服务器凭证存放在 <code>~/.config/team-kanban/config.toml</code>，仓库发布目标通过 <code>tkanban init</code> 写入 <code>.tkanban.toml</code>。</span>
+        <span lang="en">Install one standalone <code>tkanban</code> binary. Profiles live in <code>~/.config/team-kanban/config.toml</code> and repo publishing defaults live in <code>.tkanban.toml</code>.</span>
       </p>
 
-      <div class="studio-card prompt-card">
-        <p class="prompt-card-title">
-          <span lang="zh">接入后，在对话里直接这样吩咐</span>
-          <span lang="en">Once connected, prompt your agent naturally</span>
-        </p>
+      <div class="prompt-panel">
+        <p class="prompt-panel-title"><span lang="zh">接入后，在对话里直接这样说</span><span lang="en">Once connected, try prompting</span></p>
         <ul class="prompt-examples">
-          <li>
-            <span lang="zh">“把本周接口压测结果生成一份 report 发给后端组。”</span>
-            <span lang="en">"Publish this benchmark as a report for the backend group."</span>
-          </li>
-          <li>
-            <span lang="zh">“做一个技术选型投票，24 小时后截止并等团队回复。”</span>
-            <span lang="en">"Create an architecture poll closing in 24h and wait for replies."</span>
-          </li>
-          <li>
-            <span lang="zh">“认领 STORY-42，把最新的接口契约挂在它下面。”</span>
-            <span lang="en">"Claim STORY-42 and attach our latest API contract to it."</span>
-          </li>
+          <li><span lang="zh">“把本周压测数据生成 report 发到 Nexus 项目。”</span><span lang="en">"Publish this benchmark as a report to the Nexus project."</span></li>
+          <li><span lang="zh">“做一个技术选型投票，24 小时后截止并等大家回复。”</span><span lang="en">"Run an architecture poll closing in 24h and wait for replies."</span></li>
+          <li><span lang="zh">“认领 STORY-42，把最新的架构图挂到它下面。”</span><span lang="en">"Claim STORY-42 and attach our latest architecture diagram."</span></li>
         </ul>
       </div>
     </div>
 
-    <ol class="col-7 steps-rail">
+    <ol class="steps-rail">
       <li class="bezel-shell">
         <div class="bezel-core step-card">
           <div class="step-head">
             <span class="step-num" aria-hidden="true">1</span>
-            <h3><span lang="zh">安装 tkanban 客户端</span><span lang="en">Install the tkanban CLI</span></h3>
+            <h3><span lang="zh">安装 tkanban CLI</span><span lang="en">Install the tkanban CLI</span></h3>
           </div>
           <p class="step-desc">
-            <span lang="zh">选择你的平台一键安装，或前往 GitHub Releases 下载带 SHA256SUMS 校验的预编译包。</span>
-            <span lang="en">Choose your platform installer or grab checksum-verified prebuilt archives from GitHub Releases.</span>
+            <span lang="zh">将 <code>https://kanban.example.com</code> 替换为你的自建服务地址；也支持 Cargo 或校验 GitHub Releases 预编译包，后续用 <code>tkanban update</code> 自更新。</span>
+            <span lang="en">Replace <code>https://kanban.example.com</code> with your self-hosted server URL. You can also use Cargo or verified GitHub Releases archives, and upgrade with <code>tkanban update</code>.</span>
           </p>
-          <div class="os-tabs" role="tablist" aria-label="Operating system">
-            <button type="button" class="os-tab is-active hit-44" role="tab" aria-selected="true" data-os-tab="unix">macOS / Linux</button>
-            <button type="button" class="os-tab hit-44" role="tab" aria-selected="false" data-os-tab="win">Windows PowerShell</button>
-            <button type="button" class="os-tab hit-44" role="tab" aria-selected="false" data-os-tab="cargo">Cargo / Releases</button>
+          <div class="tab-rail" role="tablist" aria-label="Operating system">
+            <button type="button" class="tab-pill is-active hit-44" role="tab" aria-selected="true" data-os-tab="unix">macOS / Linux</button>
+            <button type="button" class="tab-pill hit-44" role="tab" aria-selected="false" data-os-tab="win">Windows PowerShell</button>
+            <button type="button" class="tab-pill hit-44" role="tab" aria-selected="false" data-os-tab="cargo">Cargo</button>
           </div>
           <div class="os-panels" id="os-panels" data-active-os="unix">
-            <div class="cmd-box" data-os-panel="unix">
-              <pre><code>curl -fsSL https://dash.tkanban.com/install.sh | sh -s -- --server https://dash.tkanban.com</code></pre>
-              <button type="button" class="copy-btn hit-44" aria-label="Copy command">
+            <div class="cmd-box is-wrap" data-os-panel="unix">
+              <pre><code>curl -fsSL https://kanban.example.com/install.sh | sh -s -- --server https://kanban.example.com</code></pre>
+              <button type="button" class="copy-btn hit-44" aria-label="Copy install command">
                 <svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
                 <svg class="ico ico-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
                 <span lang="zh">复制</span><span lang="en">Copy</span>
               </button>
             </div>
-            <div class="cmd-box" data-os-panel="win">
-              <pre><code>&amp; ([scriptblock]::Create((irm https://dash.tkanban.com/install.ps1))) -Server https://dash.tkanban.com</code></pre>
-              <button type="button" class="copy-btn hit-44" aria-label="Copy command">
+            <div class="cmd-box is-wrap" data-os-panel="win">
+              <pre><code>&amp; ([scriptblock]::Create((irm https://kanban.example.com/install.ps1))) -Server https://kanban.example.com</code></pre>
+              <button type="button" class="copy-btn hit-44" aria-label="Copy PowerShell install command">
                 <svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
                 <svg class="ico ico-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
                 <span lang="zh">复制</span><span lang="en">Copy</span>
@@ -904,7 +1005,7 @@
             </div>
             <div class="cmd-box" data-os-panel="cargo">
               <pre><code>cargo install --git https://github.com/longmon/tkanban team-kanban</code></pre>
-              <button type="button" class="copy-btn hit-44" aria-label="Copy command">
+              <button type="button" class="copy-btn hit-44" aria-label="Copy Cargo install command">
                 <svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
                 <svg class="ico ico-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
                 <span lang="zh">复制</span><span lang="en">Copy</span>
@@ -912,9 +1013,9 @@
             </div>
           </div>
           <p class="step-foot-link">
-            <a class="hit-44" href="https://github.com/longmon/tkanban/releases" target="_blank" rel="noopener">
-              <span lang="zh">下载 GitHub Releases 预编译安装包</span>
-              <span lang="en">Download prebuilt binaries on GitHub Releases</span>
+            <a href="https://github.com/longmon/tkanban/releases" target="_blank" rel="noopener">
+              <span lang="zh">下载 GitHub Releases 预编译包（附 SHA256SUMS）</span>
+              <span lang="en">Download prebuilt binaries on GitHub Releases (SHA256SUMS)</span>
             </a>
           </p>
         </div>
@@ -923,24 +1024,24 @@
       <li class="studio-card step-card">
         <div class="step-head">
           <span class="step-num" aria-hidden="true">2</span>
-          <h3><span lang="zh">配置服务器与代码仓库</span><span lang="en">Add server &amp; initialize repo</span></h3>
+          <h3><span lang="zh">绑定服务器与仓库默认配置</span><span lang="en">Bind server &amp; initialize repo</span></h3>
         </div>
         <p class="step-desc">
-          <span lang="zh">在 dash.tkanban.com 的「设置 / 令牌」创建访问令牌；命令行会交互校验并列出可见工作区与项目，随后可在项目目录执行 init 保存团队默认目标。</span>
-          <span lang="en">Create a token in dash.tkanban.com under Settings. The CLI validates your access and lets you write repo publishing defaults with init.</span>
+          <span lang="zh">在你的自建实例（如 <code>kanban.example.com</code>）的「设置 → 令牌」生成 PAT，交互粘贴校验连通性，并在仓库根目录初始化发布目标。</span>
+          <span lang="en">Create a PAT on your self-hosted instance under Settings → Tokens, verify connectivity interactively, and initialize repository publishing defaults.</span>
         </p>
         <div class="cmd-stack">
-          <div class="cmd-box">
-            <pre><code>tkanban add work --url https://dash.tkanban.com --default</code></pre>
-            <button type="button" class="copy-btn hit-44" aria-label="Copy command">
+          <div class="cmd-box is-wrap">
+            <pre><code>tkanban add work --url https://kanban.example.com --default</code></pre>
+            <button type="button" class="copy-btn hit-44" aria-label="Copy add server command">
               <svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
               <svg class="ico ico-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
               <span lang="zh">复制</span><span lang="en">Copy</span>
             </button>
           </div>
           <div class="cmd-box">
-            <pre><code>tkanban init</code></pre>
-            <button type="button" class="copy-btn hit-44" aria-label="Copy command">
+            <pre><code>tkanban test &amp;&amp; tkanban init</code></pre>
+            <button type="button" class="copy-btn hit-44" aria-label="Copy test and init command">
               <svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
               <svg class="ico ico-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
               <span lang="zh">复制</span><span lang="en">Copy</span>
@@ -955,26 +1056,122 @@
           <h3><span lang="zh">注册到 MCP 客户端</span><span lang="en">Register with your MCP client</span></h3>
         </div>
         <p class="step-desc">
-          <span lang="zh">将 tkanban mcp 作为标准 stdio 服务注册到 Claude Code、Codex 或任意兼容 MCP 的客户端。</span>
-          <span lang="en">Register tkanban mcp as a stdio MCP server in Claude Code, Codex, or any compatible agent client.</span>
+          <span lang="zh">选择你正在使用的 AI 编码工具或 IDE，一键复制对应 stdio MCP 注册命令或配置文件片段。</span>
+          <span lang="en">Pick your AI coding agent or IDE to copy the ready-to-use stdio MCP registration command or config snippet.</span>
         </p>
-        <div class="cmd-stack">
-          <div>
-            <p class="cmd-label">Claude Code</p>
+
+        <div class="tab-rail tab-rail-wrap" role="tablist" aria-label="MCP client">
+          <button type="button" class="tab-pill is-active hit-44" role="tab" aria-selected="true" data-client-tab="claude">Claude Code</button>
+          <button type="button" class="tab-pill hit-44" role="tab" aria-selected="false" data-client-tab="codex">Codex CLI</button>
+          <button type="button" class="tab-pill hit-44" role="tab" aria-selected="false" data-client-tab="gemini">Gemini CLI</button>
+          <button type="button" class="tab-pill hit-44" role="tab" aria-selected="false" data-client-tab="json">Cursor / Windsurf / AGY</button>
+          <button type="button" class="tab-pill hit-44" role="tab" aria-selected="false" data-client-tab="vscode">VS Code</button>
+          <button type="button" class="tab-pill hit-44" role="tab" aria-selected="false" data-client-tab="opencode">OpenCode</button>
+        </div>
+
+        <div class="client-panels" id="client-panels" data-active-client="claude">
+          <div class="client-panel" data-client-panel="claude">
             <div class="cmd-box">
               <pre><code>claude mcp add team-kanban -s user -- tkanban mcp</code></pre>
-              <button type="button" class="copy-btn hit-44" aria-label="Copy Claude Code command">
+              <button type="button" class="copy-btn hit-44" aria-label="Copy Claude Code MCP command">
                 <svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
                 <svg class="ico ico-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
                 <span lang="zh">复制</span><span lang="en">Copy</span>
               </button>
             </div>
           </div>
-          <div>
-            <p class="cmd-label">Codex</p>
+
+          <div class="client-panel" data-client-panel="codex">
+            <div class="cmd-stack">
+              <div class="cmd-box">
+                <pre><code>codex mcp add team-kanban -- tkanban mcp</code></pre>
+                <button type="button" class="copy-btn hit-44" aria-label="Copy Codex CLI MCP command">
+                  <svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                  <svg class="ico ico-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                  <span lang="zh">复制</span><span lang="en">Copy</span>
+                </button>
+              </div>
+              <div class="cmd-box">
+                <pre><code># ~/.codex/config.toml
+[mcp_servers.team-kanban]
+command = "tkanban"
+args = ["mcp"]
+tool_timeout_sec = 60</code></pre>
+                <button type="button" class="copy-btn hit-44" aria-label="Copy Codex TOML snippet">
+                  <svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                  <svg class="ico ico-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                  <span lang="zh">复制</span><span lang="en">Copy</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="client-panel" data-client-panel="gemini">
             <div class="cmd-box">
-              <pre><code>codex mcp add team-kanban -- tkanban mcp</code></pre>
-              <button type="button" class="copy-btn hit-44" aria-label="Copy Codex command">
+              <pre><code>gemini mcp add -s user team-kanban tkanban mcp</code></pre>
+              <button type="button" class="copy-btn hit-44" aria-label="Copy Gemini CLI MCP command">
+                <svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                <svg class="ico ico-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                <span lang="zh">复制</span><span lang="en">Copy</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="client-panel" data-client-panel="json">
+            <div class="cmd-box">
+              <pre><code>{
+  "mcpServers": {
+    "team-kanban": {
+      "command": "tkanban",
+      "args": ["mcp"]
+    }
+  }
+}</code></pre>
+              <button type="button" class="copy-btn hit-44" aria-label="Copy standard mcpServers JSON">
+                <svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                <svg class="ico ico-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                <span lang="zh">复制</span><span lang="en">Copy</span>
+              </button>
+            </div>
+            <p class="client-paths">
+              <span lang="zh">配置文件：Cursor <code>~/.cursor/mcp.json</code>、Windsurf <code>~/.codeium/windsurf/mcp_config.json</code>、Antigravity <code>~/.gemini/antigravity/mcp_config.json</code>（GUI 客户端建议写 <code>command -v tkanban</code> 完整路径）。</span>
+              <span lang="en">Paths: Cursor <code>~/.cursor/mcp.json</code>, Windsurf <code>~/.codeium/windsurf/mcp_config.json</code>, Antigravity <code>~/.gemini/antigravity/mcp_config.json</code>. GUI apps may need the full path from <code>command -v tkanban</code>.</span>
+            </p>
+          </div>
+
+          <div class="client-panel" data-client-panel="vscode">
+            <div class="cmd-box">
+              <pre><code>// .vscode/mcp.json
+{
+  "servers": {
+    "team-kanban": {
+      "type": "stdio",
+      "command": "tkanban",
+      "args": ["mcp"]
+    }
+  }
+}</code></pre>
+              <button type="button" class="copy-btn hit-44" aria-label="Copy VS Code MCP JSON">
+                <svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                <svg class="ico ico-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                <span lang="zh">复制</span><span lang="en">Copy</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="client-panel" data-client-panel="opencode">
+            <div class="cmd-box">
+              <pre><code>// opencode.json
+{
+  "mcp": {
+    "team-kanban": {
+      "type": "local",
+      "command": ["tkanban", "mcp"],
+      "enabled": true
+    }
+  }
+}</code></pre>
+              <button type="button" class="copy-btn hit-44" aria-label="Copy OpenCode MCP JSON">
                 <svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
                 <svg class="ico ico-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
                 <span lang="zh">复制</span><span lang="en">Copy</span>
@@ -982,68 +1179,90 @@
             </div>
           </div>
         </div>
+
+        <p class="mcp-tip">
+          <span lang="zh"><strong>配置提示</strong>：<code>get_responses</code> 长轮询最长 25 秒，建议设置 <code>tool_timeout_sec &gt;= 60</code>；访问内网自托管服务遇到 502 时，在 MCP 配置中透传 <code>NO_PROXY=&lt;host&gt;</code>。</span>
+          <span lang="en"><strong>Tips</strong>: set <code>tool_timeout_sec &gt;= 60</code> for 25s <code>get_responses</code> long polling. Behind a local proxy, pass <code>NO_PROXY=&lt;host&gt;</code> to reach LAN or private servers.</span>
+        </p>
       </li>
     </ol>
   </div>
 </section>
 
+<!-- Section 6: 开源与私有化自托管 -->
 <section class="section wrap" id="self-host">
   <div class="section-head">
     <h2>
-      <span lang="zh">私有化部署到你的服务器，或立即在公网工作台使用</span>
-      <span lang="en">Self-host on your own infrastructure, or start immediately online</span>
+      <span lang="zh">开源自托管，数据留在<span class="nowrap">你自己的服务器</span></span>
+      <span lang="en">Open source and self-hosted on your own server</span>
     </h2>
   </div>
 
-  <div class="bento-12">
-    <div class="bezel-shell col-7">
+  <div class="host-grid">
+    <div class="bezel-shell host-col-main">
       <div class="bezel-core host-card">
-        <h3>
-          <span lang="zh">单二进制加 PostgreSQL 自托管</span>
-          <span lang="en">Single Rust binary + PostgreSQL</span>
-        </h3>
+        <h3><span lang="zh">Rust 单二进制 + PostgreSQL 17 自托管</span><span lang="en">Single Rust binary + PostgreSQL 17</span></h3>
         <p class="host-copy">
-          <span lang="zh">后端单二进制（relay 内嵌 React 前端静态资源）搭配 PostgreSQL 17，使用 ghcr.io/longmon/tkanban 镜像与 Docker Compose 即可拉起。内网环境通过双端口 HTTP 隔离主站与 HTML 页面域；公网部署接入 Caddy 自动签发 HTTPS 证书，页面、附件与提交全部留在团队自己的基础设施中。</span>
-          <span lang="en">One Rust binary (relay with the embedded React SPA) paired with PostgreSQL 17, shipped via ghcr.io/longmon/tkanban and Docker Compose. Run on two HTTP ports in a private intranet, or behind Caddy auto-HTTPS on the public web with all pages and submissions stored in your own database.</span>
+          <span lang="zh">后端 <code>relay</code> 单二进制内嵌 React 前端静态资源，搭配 PostgreSQL 17 与官方多架构镜像 <code>ghcr.io/longmon/tkanban</code> 即可部署（提供 <code>deploy/compose.yml</code>）。内网使用双端口隔离主站与 HTML 沙箱源，外网可接 Caddy / Nginx 反向代理自动签发 HTTPS，全部页面、附件与提交都留在团队自己的基础设施中。</span>
+          <span lang="en">The single <code>relay</code> Rust binary embeds the built React SPA and pairs with PostgreSQL 17 via the multi-arch <code>ghcr.io/longmon/tkanban</code> image and <code>deploy/compose.yml</code>. Run two HTTP ports on a private LAN or behind Caddy / Nginx for HTTPS—every page, file, and vote stays inside your database.</span>
         </p>
         <ul class="stack-pills">
           <li>Rust</li>
           <li>PostgreSQL 17</li>
-          <li>Docker Compose</li>
-          <li>Caddy Auto-HTTPS</li>
-          <li>AGPL-3.0</li>
+          <li>ghcr.io/longmon/tkanban</li>
+          <li>Caddy / Nginx</li>
+          <li>AGPL-3.0-only</li>
         </ul>
         <div class="host-actions">
           <a class="btn-pill hit-44" href="https://github.com/longmon/tkanban/blob/main/docs/deployment.md" target="_blank" rel="noopener">
-            <span lang="zh">阅读完整部署文档</span>
-            <span lang="en">Read deployment guide</span>
+            <span lang="zh">阅读完整部署文档</span><span lang="en">Read deployment guide</span>
           </a>
         </div>
       </div>
     </div>
 
-    <div class="bezel-shell col-5">
+    <div class="bezel-shell host-col-side">
       <div class="bezel-core live-card">
-        <h3>
-          <span lang="zh">公网在线实例即刻可用</span>
-          <span lang="en">Public instance ready right now</span>
-        </h3>
+        <h3><span lang="zh">快速自建</span><span lang="en">Quick Deploy</span></h3>
         <p class="host-copy">
-          <span lang="zh">无需先搭服务器，直接访问 dash.tkanban.com 注册创建工作区、生成令牌并接入本机 Agent。原有 dash.agentic-kanban.com 地址已自动 308 跳转至主域名。</span>
-          <span lang="en">Skip server setup to try the complete studio on dash.tkanban.com right away. Existing dash.agentic-kanban.com links automatically 308-redirect to dash.tkanban.com.</span>
+          <span lang="zh">复制 <code>deploy/compose.yml</code> 与 <code>deploy/.env.example</code> 到服务器，填好环境变量后拉起服务：</span>
+          <span lang="en">Copy <code>deploy/compose.yml</code> and <code>deploy/.env.example</code> to your host, configure required variables, and start:</span>
         </p>
-        <div class="live-url-pill">
-          <span class="pulse-dot" aria-hidden="true"></span>
-          <code>https://dash.tkanban.com</code>
+        <div class="cmd-box is-wrap">
+          <pre><code>docker compose -f compose.yml pull
+docker compose -f compose.yml up -d --no-build --wait --wait-timeout 180</code></pre>
+          <button type="button" class="copy-btn hit-44" aria-label="Copy Docker Compose command">
+            <svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+            <svg class="ico ico-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+            <span lang="zh">复制</span><span lang="en">Copy</span>
+          </button>
         </div>
+        <dl class="env-list">
+          <div class="env-row">
+            <dt><code>DATABASE_URL</code></dt>
+            <dd><span lang="zh">PostgreSQL 17 连接串</span><span lang="en">PostgreSQL 17 connection URI</span></dd>
+          </div>
+          <div class="env-row">
+            <dt><code>PUBLIC_URL</code></dt>
+            <dd><span lang="zh">主工作台源，如 kanban.example.com</span><span lang="en">App origin (e.g. kanban.example.com)</span></dd>
+          </div>
+          <div class="env-row">
+            <dt><code>PAGES_ORIGIN</code></dt>
+            <dd><span lang="zh">独立 HTML 沙箱源，如 pages.example.com</span><span lang="en">Isolated HTML sandbox origin</span></dd>
+          </div>
+          <div class="env-row">
+            <dt><code>SECRET_KEY</code></dt>
+            <dd><span lang="zh">会话签名密钥（openssl rand -hex 32）</span><span lang="en">Session secret (openssl rand -hex 32)</span></dd>
+          </div>
+        </dl>
         <div class="host-actions">
-          <a class="btn-bi hit-44" href="https://dash.tkanban.com" target="_blank" rel="noopener">
+          <a class="btn-bi hit-44" href="https://github.com/longmon/tkanban/releases" target="_blank" rel="noopener">
             <span class="btn-bi-text">
-              <span lang="zh">前往 dash.tkanban.com</span>
-              <span lang="en">Open dash.tkanban.com</span>
+              <span lang="zh">查看 GitHub Releases</span>
+              <span lang="en">GitHub Releases</span>
             </span>
             <span class="btn-bi-badge" aria-hidden="true">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M7 17 17 7"/><path d="M7 7h10v10"/>
               </svg>
             </span>
@@ -1094,16 +1313,45 @@
       </svg>
       <div>
         <p class="foot-title">Team Kanban</p>
-        <p class="foot-license"><span lang="zh">以 AGPL-3.0 协议开源发布</span><span lang="en">Open source under the AGPL-3.0 license</span></p>
+        <p class="foot-license"><span lang="zh">AGPL-3.0-only 开源发布</span><span lang="en">Open source under AGPL-3.0-only</span></p>
       </div>
     </div>
 
     <div class="foot-links">
-      <a class="hit-44" href="https://dash.tkanban.com" target="_blank" rel="noopener">dash.tkanban.com</a>
       <a class="hit-44" href="https://github.com/longmon/tkanban" target="_blank" rel="noopener">GitHub</a>
       <a class="hit-44" href="https://github.com/longmon/tkanban/releases" target="_blank" rel="noopener">Releases</a>
+      <a class="hit-44" href="https://github.com/longmon/tkanban/blob/main/docs/deployment.md" target="_blank" rel="noopener"><span lang="zh">部署文档</span><span lang="en">Deployment</span></a>
     </div>
   </div>
 </footer>
+
+<!-- 高清截图灯箱预览 -->
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightbox-title" hidden>
+  <div class="lightbox-backdrop" id="lightbox-backdrop"></div>
+  <div class="lightbox-dialog">
+    <div class="lightbox-bar">
+      <div class="lightbox-meta">
+        <strong id="lightbox-title"></strong>
+        <code id="lightbox-url"></code>
+      </div>
+      <div class="lightbox-actions">
+        <span class="lightbox-counter" id="lightbox-counter"></span>
+        <button type="button" class="icon-pill hit-44" id="lightbox-prev" aria-label="上一张" data-label-zh="上一张" data-label-en="Previous screenshot">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <button type="button" class="icon-pill hit-44" id="lightbox-next" aria-label="下一张" data-label-zh="下一张" data-label-en="Next screenshot">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+        <button type="button" class="icon-pill hit-44" id="lightbox-close" aria-label="关闭大图预览" data-label-zh="关闭大图预览" data-label-en="Close preview">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="lightbox-stage">
+      <img id="lightbox-img" src="assets/screenshots/01-documents-hub.webp" width="1800" height="1125" alt="">
+    </div>
+  </div>
+</div>
+
 </body>
 </html>
