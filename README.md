@@ -2,33 +2,129 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A shared workspace for teams and AI agents: manage boards, stories and bugs, publish interactive reports and forms, and bring responses back into your agent through MCP.
+[Website](https://tkanban.com) · [GitHub Releases](https://github.com/longmon/tkanban/releases) · [AGPL-3.0-only](LICENSE)
 
-This repository contains the Team Kanban application and the `tkanban` CLI. The backend binary is still named `relay` for compatibility. Build and release automation runs on GitHub; no private network services are required to build the project.
+A shared workspace for teams and AI agents: manage boards, requirements and bugs, publish interactive OpenUI reports, diagrams, votes and task trees, and bring team decisions back into your agent through MCP.
 
-## What you can do
+This repository contains the Team Kanban web application and the `tkanban` CLI (`v2.17.0`). For compatibility with existing deployments, the backend binary is still named `relay`. Build and release automation runs on GitHub Actions; no private network services are required to build the project.
 
-- Organize work by organization, project and group, with member roles and invite links.
-- Publish OpenUI pages or sandboxed HTML: reports, knowledge documents, diagrams, architecture pages, votes and forms.
-- Share pages with external guests using expiring links with direct access, a password or email approval.
-- Collect submissions, watch live results and export CSV; agents can wait for replies through MCP.
-- Manage requirements and BUG / feedback separately, with configurable types and stages and a shared knowledge base.
+<p align="center">
+  <img src="docs/screenshots/mcp-workflow.gif" width="100%" alt="MCP closed-loop workflow: Claude Code publishes a poll via tkanban mcp, teammates vote in Team Kanban, and results return via get_responses" />
+</p>
 
-Requirements (`/stories`) and BUG / feedback (`/bugs`) have separate navigation, lists and creation flows. Requirements include incident investigations and custom non-Bug types; Bug management retains severity, environment, source and defect status. Both use the shared item model and detail components, while requirements lists and statistics exclude Bugs. This business distinction is a core product boundary; see [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) for maintenance guidelines.
+<p align="center">
+  <sub><strong>End-to-end MCP loop (13.5s):</strong> 1. Prompt in chat → 2. Agent calls <code>get_ui_guide</code>, <code>list_targets</code> &amp; <code>publish_page</code> → 3. Team votes live in Team Kanban → 4. <code>get_responses</code> long-polls results back to generate a task tree.</sub>
+</p>
 
-Items use four states: `active`, `done`, `on_hold` and `rejected`. Claiming an item and moving it between stages are separate actions. The web UI and MCP support organization-level item types, project overrides and per-item stages; `tkanban` 2.6 adds `list_item_types`, `set_story_stage` and `update_story_stages`. The knowledge base supports OpenAI-compatible streaming responses, with automatic detection or an explicit streaming setting in the administrator settings.
+## Feature Screenshots
 
-Bugs now share the item detail page and comments, while legacy Bug URLs and API behavior remain compatible. In `tkanban` 2.8, claiming, pulling or selecting an item sets the repository’s current item. Later `publish_page` calls link to it automatically unless `story: "none"` is supplied. This local context lives in `.tkanban/current-story`; `.tkanban/` is excluded from Git and Docker build contexts.
+### Project Documents Hub (8+1 Document Tree)
 
-Organization filters now isolate module data consistently. Page and list permissions use the same project-role rules; legacy `org` visibility remains accepted as project visibility. Message bots support WeCom and Feishu/Lark, including Feishu signing secrets and channel-specific rate limits. Bot URLs are unique across organizations. The refreshed interface improves contrast, touch targets and mobile dialogs; product and design references live in [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md).
+<p align="center">
+  <img src="docs/screenshots/01-documents-hub.png" width="100%" alt="Project Documents Hub showing V2-1 two-tier workspace-project navigation, floating studio island sidebar, 8+1 document categories, and task tree progress card" />
+</p>
 
-`tkanban` 2.9 can report model token usage on pages and items. It uses measured Claude Code usage when it can identify the local session, or an estimate if supplied. The knowledge base also supports adding entries from the browser and importing text from local files. The browser extracts the text and submits only the text in the editor.
+<sub>V2-1 two-tier workspace → project architecture with a floating frosted sidebar island, 8 document subcategories plus the AI-distilled knowledge base, task tree progress card, and aggregated cards for votes, forms, API specs and knowledge docs.</sub>
 
-`tkanban` 2.10.1 adds repository-level publishing defaults. Item attachments can use local storage or a configured S3-compatible backend, and images open in a preview within the item page.
+### Interactive Reports — Light & Dark Modes
 
-In 2.12.1, a personal bot can connect to WeCom and Feishu/Lark at the same time. Each channel can have its own background permissions, and actions that need approval can be confirmed in chat. Administrators can save each group of system settings independently.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/02-interactive-report.png" width="100%" alt="OpenUI interactive performance report in Sunlit Studio Canvas light mode" /><br />
+      <sub><strong>Light Mode (Sunlit Studio Canvas)</strong> — Agent-published OpenUI report with KPI cards, monthly grouped bar chart, channel share donut chart, percentile latency table, favorites, <code>@</code> mentions and page info collapsed by default.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/10-dark-mode.png" width="100%" alt="OpenUI interactive performance report in Sunlit Studio Canvas dark mode" /><br />
+      <sub><strong>Dark Mode (Sunlit Studio Canvas Dark)</strong> — The exact same interactive report rendered in dark theme with calibrated contrast for charts, tables and surface hierarchy.</sub>
+    </td>
+  </tr>
+</table>
 
-In 2.13.0, page managers can mention people and groups when publishing or updating a page. Recipients see mentions in their workbench, and page authors see notifications for new submissions. [Notification API](docs/api.md#718-工作台信息流与--提醒)
+### Hierarchical Task Tree & Review Workflow
+
+<p align="center">
+  <img src="docs/screenshots/05-task-tree.png" width="100%" alt="Hierarchical task tree with milestones, subtasks, completion progress bar, pending review filter, completion notes, and CI evidence links" />
+</p>
+
+<sub>Milestones and subtasks with completion progress bars, pending-review filters, publisher review and direct-complete actions, completion summaries and CI evidence links.</sub>
+
+### Architecture Diagrams & Live Vote Results
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/03-architecture-diagram.png" width="100%" alt="System architecture diagram rendered with Mermaid subgraphs and zoom preview" /><br />
+      <sub><strong>Architecture &amp; Flowcharts</strong> — Live Mermaid rendering with grouped subgraphs and full-screen zoom preview.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/04-vote-results.png" width="100%" alt="Team vote results with live SSE updates, option share bars, rationale breakdown, CSV export, and collapsed Zen sidebar" /><br />
+      <sub><strong>Team Voting &amp; Live Results</strong> — Real-time SSE updates, option share bars, member rationale breakdown, CSV export and a collapsed Zen sidebar.</sub>
+    </td>
+  </tr>
+</table>
+
+### Separate Requirements & BUG / Feedback Management
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/06-stories.png" width="100%" alt="Requirements management page at /stories strictly excluding Bugs" /><br />
+      <sub><strong>Requirements (<code>/stories</code>)</strong> — Strictly excludes Bugs. Supports requirements, incident investigations and custom types with stage progress dots, priority, member/group assignees and favorites.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/07-bugs.png" width="100%" alt="BUG / Feedback management page at /bugs with status cards, severity tiers, Git metadata, and MCP/API feedback filter" /><br />
+      <sub><strong>BUG / Feedback (<code>/bugs</code>)</strong> — Dedicated defect workspace with status summary cards, severity tiers, Git branch/commit metadata and an external MCP/API feedback filter.</sub>
+    </td>
+  </tr>
+</table>
+
+### AI Knowledge Base & Analytics
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/08-knowledge-base.png" width="100%" alt="AI-distilled knowledge base with fact cards, source-type filters, and keyword search" /><br />
+      <sub><strong>AI Knowledge Base</strong> — Distilled fact cards filtered by source (story, Bug, document, member submission) with keyword search, web editing and local file text import.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/09-stats.png" width="100%" alt="Personal and project analytics showing published pages, replies, vote participation, type distribution, and weekly trends" /><br />
+      <sub><strong>Personal &amp; System Analytics</strong> — Tracks published pages, replies, vote participation rate, breakdown by document type and weekly trends, keeping story and Bug metrics separate.</sub>
+    </td>
+  </tr>
+</table>
+
+## Core Capabilities
+
+### 1. Two-Tier Structure & 8+1 Documents Hub
+
+- **Workspace → Project hierarchy:** Organize work by organization, project and group with member roles, invite links and consistent organization-level isolation. Page and list permissions share the same project-role rules; legacy `org` visibility remains accepted as project visibility.
+- **Canonical URLs & navigation:** Routes use workspace and project prefixes (`/{org}/{project}/{id}`, `/{org}/{project}`, `/{org}/{project}/kb/{kb_id}`), while legacy links stay compatible. Page info panels collapse by default (`v2.16.0`) to keep reading focused.
+- **8+1 document categories & OpenUI pages:** Publish OpenUI components or sandboxed HTML across reports, flowcharts/architecture diagrams, knowledge docs, API specs, votes, forms, task trees and archived pages, plus the project knowledge base.
+- **Batch management, transfer & favorites:** Perform batch actions and transfer projects, boards or knowledge entries across projects and workspaces. Personal favorites (`/favorites`, `v2.15.0`) bookmark documents, requirements and bugs in one place.
+- **Sunlit Studio Canvas & Logo G:** Calibrated light and dark themes (`#4a5cf0` periwinkle indigo, Double-Bezel surfaces, floating studio island) with CSP-safe SVG/PNG/ICO/touch Logo G icons, improved contrast, touch targets and mobile dialogs. See [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md).
+- **External guest sharing:** Share pages via expiring links with direct access, a password or email approval; collect submissions, watch live SSE results and export CSV.
+
+### 2. MCP Two-Way Collaboration & Task Trees
+
+- **Closed-loop publishing:** Agents call `get_ui_guide` before authoring, resolve destinations with `list_targets`, publish with `publish_page`, and wait for replies via `get_responses` long polling.
+- **Task tree review workflow:** Break work into milestones and subtasks with progress tracking. Task tree publishers can review submissions and mark tasks done directly (`v2.14.1`), with completion notes and evidence links.
+- **`@` mentions & workbench feed:** Mention people and groups when publishing or updating pages (`v2.13.0`). Recipients see mentions in their workbench, and page authors receive new submission notifications. [Notification API](docs/api.md#718-工作台信息流与--提醒)
+- **Repository context & token accounting:** Claiming, pulling or selecting an item sets `.tkanban/current-story` (`tkanban` `2.8+`), so subsequent `publish_page` calls link to it automatically unless `story: "none"` is supplied (`.tkanban/` is excluded from Git and Docker build contexts). `tkanban` `2.9+` records model names and token usage (measured Claude Code session usage when detectable, or supplied estimates).
+
+### 3. Strict Separation of Requirements & BUG / Feedback
+
+Requirements (`/stories`) and BUG / feedback (`/bugs`) have separate navigation, lists, statistics and creation flows. Requirements include incident investigations and custom non-Bug types; Bug management retains severity, environment, source and defect status. Both reuse the shared item model, stage system, attachments, comments and detail components, while requirement lists and statistics strictly exclude Bugs. This business distinction is a core product boundary; see [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) for maintenance guidelines.
+
+- **States, types & stages:** Items use four states — `active`, `done`, `on_hold` and `rejected` — and claiming is separate from moving between stages. Web UI and MCP support organization-level item types, project overrides and per-item stages (`list_item_types`, `set_story_stage`, `update_story_stages` added in `tkanban` `2.6`).
+- **Context & compatibility:** Bugs created via MCP capture Git branch and commit metadata when available. Legacy `/bugs/:id` links, Bug APIs and MCP/CLI behavior remain compatible.
+
+### 4. AI Knowledge Base, Chat Bots & Enterprise Operations
+
+- **AI-distilled knowledge base:** Supports both the Anthropic Messages API (`/v1/messages`) and OpenAI-compatible Chat Completions (`/v1/chat/completions`, with `auto` / `on` / `off` streaming detection in administrator settings). Team members can also add entries directly in the browser or import text extracted locally from files.
+- **WeCom & Feishu/Lark bots:** Organization bots support WeCom and Feishu/Lark with signing secrets, channel-specific rate limits and cross-org unique bot URLs. Personal bots (`2.12.1+`) can connect to both WeCom and Feishu/Lark simultaneously, with independent background permissions and IM card approvals.
+- **Attachments & S3/R2 SigV4 storage:** Item attachments support local disk storage or S3-compatible / Cloudflare R2 backends using SigV4 header signing with actionable error reporting (`v2.15.0`); images preview inline inside item details.
+- **Super-admin storage management (`v2.17.0`):** Visit `/admin?tab=storage` to inspect storage capacity and 9 core table statistics, permanently purge soft-deleted pages, manage uploaded files, and scan/clean orphan objects with audit logging and concurrent physical deletion. System settings are also grouped so administrators can save each section independently.
 
 ```text
 AI agent → local tkanban MCP → Rust API + embedded React UI → PostgreSQL
@@ -38,9 +134,59 @@ AI agent → local tkanban MCP → Rust API + embedded React UI → PostgreSQL
 
 ## Start using it
 
+### Quickest way: Let your AI Agent deploy & install
+
+Paste either prompt below directly into Claude Code, Codex CLI, Gemini CLI, or your AI coding agent. For the client prompt, replace `https://kanban.example.com` with your self-hosted server URL.
+
+#### 1. Deploy Server Prompt
+
+```text
+Please help me deploy the Agentic Kanban (Team Kanban) server with Docker Compose using the official configuration from https://github.com/longmon/tkanban (deploy/compose.yml and deploy/.env.example). Follow these steps in order and do not skip safety checks:
+
+1. Confirm parameters with me first:
+   - Deployment directory (default: /opt/tkanban)
+   - Primary URL PUBLIC_URL (e.g. https://kanban.example.com)
+   - Separate sandbox origin PAGES_ORIGIN (e.g. https://pages.example.com)
+   - Network mode: public HTTPS behind a reverse proxy (Caddy / Nginx) OR private LAN HTTP direct access
+2. Check prerequisites: Docker Engine, Docker Compose v2, openssl, and curl. Tell me if anything is missing before continuing.
+3. Prepare files: fetch deploy/compose.yml and deploy/.env.example from https://github.com/longmon/tkanban into the deployment directory. If .env already exists, NEVER overwrite it. NEVER run `docker compose down -v`.
+4. Configure .env (first install only):
+   - Generate PG_PASSWORD with `openssl rand -hex 24` and SECRET_KEY with `openssl rand -hex 32`. Write them into .env and run `chmod 600 .env`. Do NOT print either secret in chat.
+   - Set KANBAN_IMAGE=ghcr.io/longmon/tkanban:latest (or a specific release tag / @sha256:... digest I provide), plus PUBLIC_URL and PAGES_ORIGIN.
+   - For public HTTPS reverse proxy: keep BIND_HOST=127.0.0.1, COOKIE_SECURE=1, TRUST_PROXY=1, and show me the reverse proxy rules forwarding PUBLIC_URL -> 127.0.0.1:8080 and PAGES_ORIGIN -> 127.0.0.1:8081 (preserving Host and overwriting X-Forwarded-For).
+   - For private LAN HTTP direct access: set BIND_HOST=0.0.0.0, COOKIE_SECURE=0, TRUST_PROXY=0.
+5. Start and verify:
+   - Run: docker compose -f compose.yml config --quiet && docker compose -f compose.yml pull && docker compose -f compose.yml up -d --no-build --wait --wait-timeout 180
+   - Verify readiness with: curl -sf http://127.0.0.1:8080/openui/prompt.md
+6. Bootstrap the first super administrator:
+   - Temporarily set ALLOW_SIGNUP=1 in .env and run `docker compose -f compose.yml up -d --no-deps --wait mcp-server` if needed, then ask me to register the first account in the browser.
+   - After I give you the registered email, add it to SUPERADMIN_EMAILS (and set ALLOW_SIGNUP=0 if I want signup closed), then run `docker compose -f compose.yml up -d --no-deps --wait mcp-server` to apply.
+7. Remind me to back up .env (keep PG_PASSWORD and SECRET_KEY stable) and point me to docs/deployment.md for automated GHCR digest upgrades and backups.
+```
+
+#### 2. Install / Upgrade Client Prompt
+
+```text
+Please help me install or upgrade tkanban (the local Team Kanban CLI + stdio MCP server) and connect it to https://kanban.example.com. Follow these steps in order. Download prebuilt binaries ONLY from the official GitHub URLs below — do NOT compile from source (no cargo install) and do NOT switch domains or mirrors. For private LAN IPs, bypass proxies (add --noproxy '*' to curl).
+
+1. Check latest version: fetch https://api.github.com/repos/longmon/tkanban/releases/latest and read tag_name (e.g. v2.17.0). If tkanban is already installed, run `tkanban --version` to compare; if it already matches, skip to Step 5. If it is older and `tkanban --help` includes `update`, run `tkanban update -y` (downloads the matching archive, verifies SHA256, and replaces the binary) and skip to Step 4.
+2. Download: fetch https://github.com/longmon/tkanban/releases/download/<tag>/SHA256SUMS.txt, pick the archive matching this OS/CPU (macOS Apple Silicon: aarch64-apple-darwin, macOS Intel: x86_64-apple-darwin, Linux: x86_64-unknown-linux-musl or aarch64-unknown-linux-musl, Windows: the windows .zip), download https://github.com/longmon/tkanban/releases/download/<tag>/<archive>, and verify its SHA256 checksum matches SHA256SUMS.txt.
+3. Install: extract tkanban (tkanban.exe on Windows). If already installed, replace the file returned by `command -v tkanban` by removing the old file first and then moving the new file into place (or using `mv`) — do NOT overwrite in place with `cp` (on macOS, in-place overwrite causes the binary to be killed with exit code 137). If not installed, place it in ~/.local/bin (and tell me how to add it to PATH if needed). On macOS, run `xattr -d com.apple.quarantine <path>` (ignore if the attribute is absent).
+4. Verify: confirm `tkanban --version` matches <tag> from Step 1.
+5. Connect (skip if already configured): run `tkanban list`. If https://kanban.example.com is not listed, ask me to run `tkanban add team-kanban --url https://kanban.example.com --default` myself in the terminal and paste my PAT — do NOT enter my token for me and do NOT write tokens into shell commands or files. Then register the stdio MCP server for my current AI client using the absolute path to tkanban and tool timeout >= 60s (for get_responses long polling):
+   - Claude Code: `claude mcp add team-kanban -s user -- "$(command -v tkanban)" mcp`
+   - OpenAI Codex CLI: `codex mcp add team-kanban -- "$(command -v tkanban)" mcp` (or add `[mcp_servers.team-kanban]` to ~/.codex/config.toml with `tool_timeout_sec = 60`)
+   - Gemini CLI: `gemini mcp add -s user team-kanban "$(command -v tkanban)" mcp`
+   - Cursor / Windsurf / Antigravity / Claude Desktop / Cline / Roo Code / Kimi Code: add `mcpServers.team-kanban` (`command` = absolute path, `args` = `["mcp"]`) in the client's config file
+   - VS Code / GitHub Copilot (.vscode/mcp.json): add `servers.team-kanban` (`type: "stdio"`, `command`, `args: ["mcp"]`); OpenCode (opencode.json): add `mcp.team-kanban` (`type: "local"`, `command: ["<tkanban-path>", "mcp"]`, `enabled: true`)
+6. Run `tkanban test` to verify connectivity. If a private/LAN URL fails with 502 or timeout, retry with `NO_PROXY=<host_or_ip> tkanban test`; once confirmed, pass NO_PROXY in the MCP config too (`-e NO_PROXY=<host_or_ip>` for Claude Code, or `env.NO_PROXY` in JSON/TOML). Finally, remind me to restart my AI client so the new/updated tools take effect.
+```
+
+Prefer manual setup? Follow the four steps below.
+
 ### 1. Deploy or open your server + create a token
 
-Use an existing Team Kanban instance (such as `https://dash.tkanban.com`) or deploy your own via [Deployment](docs/deployment.md) (`ghcr.io/longmon/tkanban`). Register or sign in, create an organization and project, and generate a Personal Access Token (PAT) at **Settings → Tokens** (`/settings/tokens`):
+Deploy your own Team Kanban instance via [Deployment](docs/deployment.md) (`ghcr.io/longmon/tkanban`). Register or sign in, create an organization and project, and generate a Personal Access Token (PAT) at **Settings → Tokens** (`/settings/tokens`):
 
 - `publish` — publish and update pages
 - `read_responses` — collect votes and form submissions
