@@ -75,7 +75,10 @@ async fn counts_follow_visibility_and_todo_rules() {
 
     let d = summary(&h, &w.dev, "").await;
     // dev 能看到：投票、报告、任务树（群组投票不可见，已关闭的只给管理者，需求不算页面）
-    assert_eq!(d["board"], json!({ "pages": 3, "pages_week": 3, "collecting": 1, "mine": 0 }));
+    assert_eq!(d["board"], json!({
+        "pages": 3, "pages_week": 3, "collecting": 1, "mine": 0,
+        "by_type": { "report": 1, "diagram": 0, "book": 0, "api": 0, "vote": 1, "form": 0, "task": 1, "closed": 0 }
+    }));
     assert_eq!(d["todo"], json!({ "total": 5, "pages": 1, "tasks": 2, "stories": 1, "bugs": 1 }));
     assert_eq!(d["stories"], json!({ "open": 2, "to_claim": 1, "to_accept": 0, "todo": 1 }));
     assert_eq!(d["bugs"], json!({ "open": 2, "critical": 1, "assigned": 1, "assigned_critical": 1, "feedback": 1 }));
@@ -85,9 +88,12 @@ async fn counts_follow_visibility_and_todo_rules() {
     h.req(&w.dev, "POST", &format!("/api/pages/{v1}/responses"), Some(json!({ "data": { "x": 1 } }))).await.ok(201);
     assert_eq!(summary(&h, &w.dev, "").await["todo"]["pages"], 0);
 
-    // pm（editor、发布者）：能看到群组投票；已关闭的能看到但不计入页面数与 mine（需求也不计）；两个投票都没交
+    // pm（editor、发布者）：能看到群组投票；已关闭的能看到但不计入页面数与 mine（需求也不计），单独计入 by_type.closed；两个投票都没交
     let p = summary(&h, &w.pm, "").await;
-    assert_eq!(p["board"], json!({ "pages": 4, "pages_week": 4, "collecting": 2, "mine": 4 }));
+    assert_eq!(p["board"], json!({
+        "pages": 4, "pages_week": 4, "collecting": 2, "mine": 4,
+        "by_type": { "report": 1, "diagram": 0, "book": 0, "api": 0, "vote": 2, "form": 0, "task": 1, "closed": 1 }
+    }));
     assert_eq!(p["todo"]["pages"], 2);
 
     // 不在项目里的组织成员：没有可访问项目
@@ -211,4 +217,83 @@ async fn stories_exclude_bugs() {
         let detail = h.req(&w.dev, "GET", "/api/me/stats/detail?scope=org", None).await.ok(200);
         assert_eq!(detail["stories"], detail_before["stories"]);
     }
+}
+
+#[tokio::test]
+async fn board_by_type_counts_all_types_accurately() {
+    let h = H::new().await;
+    let w = world(&h).await;
+    let other_owner = register(&h, "other-owner@example.com").await;
+    let other_org = create_org(&h, &other_owner, "other-org").await;
+    let other_proj = create_project(&h, &other_owner, &other_org, "op").await;
+    page(&h, &other_owner, &other_proj, "其他组织报告", "report", "project", &[]).await;
+
+    // 30 篇报告（突破首屏 30 条）+ 其余 7 个活跃/归档分类全部非零
+    for i in 0..30 {
+        page(&h, &w.pm, &w.proj, &format!("报告 {i}"), "report", "project", &[]).await;
+    }
+    page(&h, &w.pm, &w.proj, "流程 1", "flowchart", "project", &[]).await;
+    page(&h, &w.pm, &w.proj, "流程 2", "flowchart", "project", &[]).await;
+    page(&h, &w.pm, &w.proj, "架构 1", "architecture", "project", &[]).await;
+    page(&h, &w.pm, &w.proj, "知识 1", "knowledge", "project", &[]).await;
+    page(&h, &w.pm, &w.proj, "知识 2", "knowledge", "project", &[]).await;
+    let api_spec = json!({
+        "title": "API",
+        "servers": [{ "name": "prod", "url": "https://api.example.com" }],
+        "groups": [{ "name": "g", "endpoints": [{ "method": "get", "path": "/ok", "title": "health", "responses": [{ "status": 200, "example": { "ok": true } }] }] }]
+    });
+    publish_with(
+        &h,
+        &w.pm,
+        json!({ "project_id": w.proj, "title": "接口文档", "kind": "api", "page_type": "api_doc", "content": api_spec.to_string(), "visibility": "project" }),
+    )
+    .await;
+    page(&h, &w.pm, &w.proj, "投票 1", "vote", "project", &[]).await;
+    page(&h, &w.pm, &w.proj, "投票 2", "vote", "project", &[]).await;
+    page(&h, &w.pm, &w.proj, "通用表单", "general", "project", &[]).await;
+    page(&h, &w.pm, &w.proj, "任务树 1", "task_tree", "project", &[]).await;
+    page(&h, &w.pm, &w.proj, "任务树 2", "task_tree", "project", &[]).await;
+    let closed_report = page(&h, &w.pm, &w.proj, "已关闭报告", "report", "project", &[]).await;
+    let closed_vote = page(&h, &w.pm, &w.proj, "已关闭投票", "vote", "project", &[]).await;
+    h.req(&w.pm, "POST", &format!("/api/pages/{closed_report}/close"), None).await.ok(200);
+    h.req(&w.pm, "POST", &format!("/api/pages/{closed_vote}/close"), None).await.ok(200);
+
+    // 混入 1 条需求与 1 条 Bug，绝不能计入 board.pages 或 board.by_type
+    story(&h, &w, "混入需求", &["dev@example.com"]).await;
+    h.req(&w.owner, "POST", &format!("/api/projects/{}/bugs", w.proj), Some(json!({ "title": "混入 Bug", "assignee_ids": [w.dev.user_id] })))
+        .await
+        .ok(201);
+
+    let owner_sum = summary(&h, &w.owner, &format!("?org_id={}", w.org)).await;
+    assert_eq!(owner_sum["board"]["pages"], 41);
+    assert_eq!(
+        owner_sum["board"]["by_type"],
+        json!({
+            "report": 30, "diagram": 3, "book": 2, "api": 1,
+            "vote": 2, "form": 1, "task": 2, "closed": 2,
+        })
+    );
+
+    // viewer 看不到已关闭归档，其余 7 类完整准确
+    let dev_sum = summary(&h, &w.dev, &format!("?org_id={}", w.org)).await;
+    assert_eq!(dev_sum["board"]["pages"], 41);
+    assert_eq!(
+        dev_sum["board"]["by_type"],
+        json!({
+            "report": 30, "diagram": 3, "book": 2, "api": 1,
+            "vote": 2, "form": 1, "task": 2, "closed": 0,
+        })
+    );
+
+    // 同组织非项目成员与其他组织成员均不可串数据
+    let stranger_sum = summary(&h, &w.stranger, &format!("?org_id={}", w.org)).await;
+    assert_eq!(
+        stranger_sum["board"]["by_type"],
+        json!({ "report": 0, "diagram": 0, "book": 0, "api": 0, "vote": 0, "form": 0, "task": 0, "closed": 0 })
+    );
+    let other_sum = summary(&h, &other_owner, "").await;
+    assert_eq!(
+        other_sum["board"]["by_type"],
+        json!({ "report": 1, "diagram": 0, "book": 0, "api": 0, "vote": 0, "form": 0, "task": 0, "closed": 0 })
+    );
 }

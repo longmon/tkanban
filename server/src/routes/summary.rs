@@ -31,6 +31,14 @@ pub(super) struct Row {
     pages_week: i64,
     collecting: i64,
     mine_pages: i64,
+    type_report: i64,
+    type_diagram: i64,
+    type_book: i64,
+    type_api: i64,
+    type_vote: i64,
+    type_form: i64,
+    type_task: i64,
+    type_closed: i64,
     todo_pages: i64,
     todo_tasks: i64,
     stories_open: i64,
@@ -95,6 +103,14 @@ fn summary_sql() -> String {
                   count(*) FILTER (WHERE page_type <> 'requirement' AND closed_at IS NULL AND created_at >= now() - interval '7 days') AS pages_week,
                   count(*) FILTER (WHERE {open_collect}) AS collecting,
                   count(*) FILTER (WHERE page_type <> 'requirement' AND closed_at IS NULL AND created_by = $1) AS mine_pages,
+                  count(*) FILTER (WHERE page_type = 'report' AND closed_at IS NULL) AS type_report,
+                  count(*) FILTER (WHERE page_type IN ('flowchart', 'architecture') AND closed_at IS NULL) AS type_diagram,
+                  count(*) FILTER (WHERE page_type = 'knowledge' AND closed_at IS NULL) AS type_book,
+                  count(*) FILTER (WHERE page_type = 'api_doc' AND closed_at IS NULL) AS type_api,
+                  count(*) FILTER (WHERE page_type = 'vote' AND closed_at IS NULL) AS type_vote,
+                  count(*) FILTER (WHERE page_type = 'general' AND closed_at IS NULL) AS type_form,
+                  count(*) FILTER (WHERE page_type IN ('task_tree', 'task') AND closed_at IS NULL) AS type_task,
+                  count(*) FILTER (WHERE page_type <> 'requirement' AND closed_at IS NOT NULL) AS type_closed,
                   count(*) FILTER (WHERE {open_collect}
                                      AND NOT EXISTS (SELECT 1 FROM responses r WHERE r.page_id = vp.id AND r.user_id = $1 AND r.page_version = vp.version)) AS todo_pages
              FROM vp GROUP BY project_id),
@@ -143,7 +159,12 @@ fn summary_sql() -> String {
             GROUP BY b.project_id)
          SELECT ap.id AS project_id,
                 COALESCE(pa.pages, 0) AS pages, COALESCE(pa.pages_week, 0) AS pages_week, COALESCE(pa.collecting, 0) AS collecting,
-                COALESCE(pa.mine_pages, 0) AS mine_pages, COALESCE(pa.todo_pages, 0) AS todo_pages, COALESCE(ta.todo_tasks, 0) AS todo_tasks,
+                COALESCE(pa.mine_pages, 0) AS mine_pages,
+                COALESCE(pa.type_report, 0) AS type_report, COALESCE(pa.type_diagram, 0) AS type_diagram,
+                COALESCE(pa.type_book, 0) AS type_book, COALESCE(pa.type_api, 0) AS type_api,
+                COALESCE(pa.type_vote, 0) AS type_vote, COALESCE(pa.type_form, 0) AS type_form,
+                COALESCE(pa.type_task, 0) AS type_task, COALESCE(pa.type_closed, 0) AS type_closed,
+                COALESCE(pa.todo_pages, 0) AS todo_pages, COALESCE(ta.todo_tasks, 0) AS todo_tasks,
                 COALESCE(sa.stories_open, 0) AS stories_open, COALESCE(sa.stories_to_claim, 0) AS stories_to_claim,
                 COALESCE(sa.stories_to_accept, 0) AS stories_to_accept, COALESCE(sa.todo_stories, 0) AS todo_stories,
                 COALESCE(ba.bugs_open, 0) AS bugs_open, COALESCE(ba.bugs_critical, 0) AS bugs_critical, COALESCE(ba.bugs_assigned, 0) AS bugs_assigned,
@@ -152,7 +173,7 @@ fn summary_sql() -> String {
            LEFT JOIN pa ON pa.project_id = ap.id LEFT JOIN ta ON ta.project_id = ap.id
            LEFT JOIN sa ON sa.project_id = ap.id LEFT JOIN ba ON ba.project_id = ap.id
          UNION ALL
-         SELECT NULL, 0, 0, 0, 0, 0, 0, xa.stories_open, xa.stories_to_claim, xa.stories_to_accept, xa.todo_stories, 0, 0, 0, 0, 0 FROM xa",
+         SELECT NULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, xa.stories_open, xa.stories_to_claim, xa.stories_to_accept, xa.todo_stories, 0, 0, 0, 0, 0 FROM xa",
         bugs = bug_map::relation(),
         ap = ap_cte(),
         linked = LINKED_CTE,
@@ -192,7 +213,9 @@ pub async fn me_summary(State(st): State<AppState>, c: Caller, Q(q): Q<SummaryQu
         macro_rules! add {
             ($($f:ident),*) => { $(t.$f += r.$f;)* };
         }
-        add!(pages, pages_week, collecting, mine_pages, todo_pages, todo_tasks, stories_open, stories_to_claim, stories_to_accept, todo_stories,
+        add!(pages, pages_week, collecting, mine_pages,
+             type_report, type_diagram, type_book, type_api, type_vote, type_form, type_task, type_closed,
+             todo_pages, todo_tasks, stories_open, stories_to_claim, stories_to_accept, todo_stories,
              bugs_open, bugs_critical, bugs_assigned, bugs_assigned_critical, bugs_feedback);
         // 只经关联可见的需求只进总数
         let Some(pid) = r.project_id else { continue };
@@ -209,7 +232,22 @@ pub async fn me_summary(State(st): State<AppState>, c: Caller, Q(q): Q<SummaryQu
             "total": t.todo(),
             "pages": t.todo_pages, "tasks": t.todo_tasks, "stories": t.todo_stories, "bugs": t.bugs_assigned,
         },
-        "board": { "pages": t.pages, "pages_week": t.pages_week, "collecting": t.collecting, "mine": t.mine_pages },
+        "board": {
+            "pages": t.pages,
+            "pages_week": t.pages_week,
+            "collecting": t.collecting,
+            "mine": t.mine_pages,
+            "by_type": {
+                "report": t.type_report,
+                "diagram": t.type_diagram,
+                "book": t.type_book,
+                "api": t.type_api,
+                "vote": t.type_vote,
+                "form": t.type_form,
+                "task": t.type_task,
+                "closed": t.type_closed,
+            },
+        },
         "stories": { "open": t.stories_open, "to_claim": t.stories_to_claim, "to_accept": t.stories_to_accept, "todo": t.todo_stories },
         "bugs": { "open": t.bugs_open, "critical": t.bugs_critical, "assigned": t.bugs_assigned, "assigned_critical": t.bugs_assigned_critical, "feedback": t.bugs_feedback },
         "by_project": by,

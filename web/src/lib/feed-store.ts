@@ -12,10 +12,69 @@ let ver = 0;
 const emit = () => (ver++, listeners.forEach((l) => l()));
 
 /** 看板只放 agent 发布的页面：除需求（page_type=requirement，只在需求管理里出现）以外的全部类型 */
-const BOARD_TYPES = "general,report,knowledge,flowchart,architecture,api_doc,vote,task,task_tree";
-/** 列表地址：board=true 时不含需求；orgId 只看该组织（当前工作区，必传；缓存键因此按组织区分）；projectId 再收窄到该项目 */
-export const feedPath = (o: { orgId: string; projectId?: string; board?: boolean }) =>
-  `/pages${qs({ org_id: o.orgId, project_id: o.projectId, page_type: o.board ? BOARD_TYPES : undefined, limit: 30 })}`;
+export const BOARD_TYPES = "general,report,knowledge,flowchart,architecture,api_doc,vote,task,task_tree";
+export type FeedSort = "created_at" | "updated_at";
+export type FeedState = "all" | "active" | "closed";
+export type FeedOptions = {
+  orgId: string;
+  projectId?: string;
+  board?: boolean;
+  pageType?: string;
+  pageTypes?: string[];
+  sort?: FeedSort;
+  state?: FeedState;
+  actionable?: boolean;
+  limit?: number;
+};
+
+/** 列表地址：board=true 时不含需求；orgId 只看该组织（当前工作区，必传；缓存键因此按组织区分）；支持 sort/state/actionable/pageType(s) 服务端直查 */
+export const feedPath = (o: FeedOptions) => {
+  const types = o.pageTypes?.length ? o.pageTypes.join(",") : (o.pageType ?? (o.board ? BOARD_TYPES : undefined));
+  return `/pages${qs({
+    org_id: o.orgId,
+    project_id: o.projectId,
+    page_type: types,
+    sort: o.sort && o.sort !== "created_at" ? o.sort : undefined,
+    state: o.state && o.state !== "all" ? o.state : undefined,
+    actionable: o.actionable ? true : undefined,
+    limit: o.limit ?? 30,
+  })}`;
+};
+
+// ---------- 文档视图模式（紧凑列表 / 卡片，持久化并跨页面同步） ----------
+export type DocViewMode = "list" | "cards";
+const DOC_VIEW_MODE_KEY = "tk:doc-view-mode";
+const viewListeners = new Set<() => void>();
+
+function readDocViewMode(): DocViewMode {
+  try {
+    const v = localStorage.getItem(DOC_VIEW_MODE_KEY);
+    return v === "cards" ? "cards" : "list";
+  } catch {
+    return "list";
+  }
+}
+
+let docViewModeCache: DocViewMode = readDocViewMode();
+
+export function setDocViewMode(mode: DocViewMode) {
+  if (docViewModeCache === mode) return;
+  docViewModeCache = mode;
+  try {
+    localStorage.setItem(DOC_VIEW_MODE_KEY, mode);
+  } catch { /* 隐私模式下静默忽略 */ }
+  viewListeners.forEach((l) => l());
+}
+
+const subscribeDocViewMode = (l: () => void) => {
+  viewListeners.add(l);
+  return () => void viewListeners.delete(l);
+};
+
+export function useDocViewMode(): [DocViewMode, (mode: DocViewMode) => void] {
+  const mode = useSyncExternalStore(subscribeDocViewMode, () => docViewModeCache);
+  return [mode, setDocViewMode];
+}
 
 const initial = (path: string | null) => {
   const c = path ? cache.get(path) : undefined;

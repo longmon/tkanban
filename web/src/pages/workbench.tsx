@@ -1,21 +1,23 @@
 // 0 工作区艺术展厅与项目概览：
 // - /（无 ?project=）：第一级「工作区艺术展厅（WorkspaceHub）」，采用雕塑感大留白题头、非对称 Double-Bezel 项目策展矩阵、无表格线悬浮条目流（双空态合并为轻盈提示）。
 // - /?project=slug：进入项目主页（头部与分段在 project.tsx，「概览」Tab 渲染这里的 Dashboard，项目固定为当前项目）。
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Check, ChartColumn, ChevronDown, ChevronUp, Download, FolderKanban, Plus, Sparkles, Users } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowUpRight, Check, ChartColumn, ChevronDown, ChevronUp, Download, FolderKanban, Plus, RefreshCw, Users } from "lucide-react";
 import { get, qs } from "../api";
 import { cn } from "@/lib/utils";
 import { Link, navigate, setQuery, useQuery } from "../router";
-import { AuthCard, BUG_SEVERITY_LABEL, BUG_STATUS_LABEL, CopyKey, ErrorBox, fmtDue, fmtRel, Initial, PAGE_TYPE_LABEL, ROLE_LABEL, toast, useLoad, useMyProjects, useNow, useSession } from "../ui";
+import { AuthCard, BUG_SEVERITY_LABEL, BUG_STATUS_LABEL, CopyKey, ErrorBox, fmtDue, fmtRel, Initial, NativeSelect, PAGE_TYPE_LABEL, ROLE_LABEL, toast, useLoad, useMyProjects, useNow, useSession } from "../ui";
 import { ApiError, errMsg } from "../api";
-import { markAllRead, markRead, moreNotifications, notifGen, useNotifications } from "../lib/notifications";
+import { invalidateNotifications, markAllRead, markRead, moreNotifications, notifGen, useNotifications } from "../lib/notifications";
 import { Skeleton } from "@/components/ui/skeleton";
-import { feedPath, useFeed } from "../lib/feed-store";
-import { useSummary } from "../lib/summary";
+import { BOARD_TYPES, feedPath, invalidateFeeds, useDocViewMode, useFeed } from "../lib/feed-store";
+import { invalidateSummary, useSummary } from "../lib/summary";
 import { isTodo, reqChip } from "../lib/todo";
 import { ProgressRow, Spark, type TableData } from "../components/dash-charts";
+import { ActionableStrip, CompactDocList, DocListSkeleton, ViewModeToggle } from "../components/doc-list";
+import { Card } from "../components/page-card";
 import { ModuleMark } from "../shell";
-import { moduleHref, orgManageHref, pageHref, projectHref, STATS_PATH, useOrg, useScope, type ModuleKey } from "../nav";
+import { moduleHref, orgManageHref, pageHref, STATS_PATH, useOrg, useScope, type ModuleKey } from "../nav";
 import { isAdmin, NewProjectDialog } from "./org";
 import { ProjectPage } from "./project";
 import type { MyBug, MyProject, Notification, Page, Paged, Stats, StatsBucket, StatsRange } from "../types";
@@ -51,7 +53,7 @@ export function Workbench() {
 }
 
 const GHOST_CAPSULE =
-  "hit-44 inline-flex h-9 items-center rounded-full px-3.5 text-[13px] font-medium text-muted-foreground outline-none transition-colors hover:bg-card/85 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/80";
+  "hit-44 inline-flex h-8 items-center rounded-full px-3 text-[12.5px] font-medium text-muted-foreground outline-none transition-colors hover:bg-card/85 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/80";
 
 function IslandButton({ label, onClick, className }: { label: string; onClick: () => void; className?: string }) {
   return (
@@ -59,28 +61,91 @@ function IslandButton({ label, onClick, className }: { label: string; onClick: (
       type="button"
       onClick={onClick}
       className={cn(
-        "group hit-44 inline-flex h-10 items-center gap-2.5 rounded-full bg-primary pl-5 pr-1.5 text-[13.5px] font-semibold text-primary-foreground shadow-primary outline-none transition-[transform,filter,box-shadow] hover:brightness-[1.03] active:scale-[0.98] focus-visible:ring-[3px] focus-visible:ring-ring/80",
+        "group hit-44 inline-flex h-9 items-center gap-2 rounded-full bg-primary pl-4 pr-1.5 text-[13px] font-semibold text-primary-foreground shadow-primary outline-none transition-[transform,filter,box-shadow] hover:brightness-[1.03] active:scale-[0.98] focus-visible:ring-[3px] focus-visible:ring-ring/80",
         className,
       )}
     >
       <span>{label}</span>
-      <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-white/20 transition-transform duration-300 group-hover:scale-105">
-        <Plus className="size-4" />
+      <span aria-hidden="true" className="grid size-6 place-items-center rounded-full bg-white/20 transition-transform duration-300 group-hover:scale-105">
+        <Plus className="size-3.5" />
       </span>
     </button>
   );
 }
 
-/** V2-1 第一级：工作区艺术展厅（WorkspaceHub） */
+type HubDocFilter = "all" | "collect" | "report" | "diagram" | "task" | "api" | "knowledge";
+const HUB_DOC_FILTERS: { key: HubDocFilter; label: string; pageTypes: string }[] = [
+  { key: "all", label: "全部", pageTypes: BOARD_TYPES },
+  { key: "collect", label: "投票与表单", pageTypes: "vote,general" },
+  { key: "report", label: "报告", pageTypes: "report" },
+  { key: "diagram", label: "流程与架构", pageTypes: "flowchart,architecture" },
+  { key: "task", label: "任务树", pageTypes: "task_tree,task" },
+  { key: "api", label: "接口", pageTypes: "api_doc" },
+  { key: "knowledge", label: "知识", pageTypes: "knowledge" },
+];
+
+/** 工作区首页（方案 A）：
+ *  1) 紧凑顶栏（工作区名 + 轻量管理/新建按钮）
+ *  2) 首屏置顶：待你拍板与处理行动带（全工作区 actionable=true + @提醒；右上角独立口径需求/BUG待办入口胶囊）
+ *  3) 首屏核心：跨项目最新项目文档实时流（默认紧凑列表 8～10 篇，支持分类/项目筛选、视图切换与游标加载更多）
+ *  4) 项目快速入口：紧凑横向项目卡网格 */
 function WorkspaceHub() {
   const org = useOrg();
   const mine = useMyProjects();
+  const now = useNow();
   const { projects } = useScope();
   const orgProjects = org ? projects.filter((p) => p.org.id === org.id) : [];
   const hasProjects = orgProjects.length > 0;
   const sum = useSummary(org?.id);
-  const feed = useFeed(org && hasProjects ? feedPath({ orgId: org.id }) : null);
+  const [docFilter, setDocFilter] = useState<HubDocFilter>("all");
+  const [projectFilter, setProjectFilter] = useState<string>("all");
+  const [viewMode, setViewMode] = useDocViewMode();
   const [creating, setCreating] = useState(false);
+
+  useEffect(() => {
+    setProjectFilter("all");
+  }, [org?.id]);
+
+  const effectiveProjectFilter =
+    projectFilter !== "all" && orgProjects.some((p) => p.id === projectFilter) ? projectFilter : "all";
+
+  const activeFilterMeta = HUB_DOC_FILTERS.find((f) => f.key === docFilter) ?? HUB_DOC_FILTERS[0];
+
+  const feed = useFeed(
+    org && hasProjects
+      ? feedPath({
+          orgId: org.id,
+          projectId: effectiveProjectFilter !== "all" ? effectiveProjectFilter : undefined,
+          pageType: activeFilterMeta.pageTypes,
+          state: "active",
+          sort: "updated_at",
+          limit: 30,
+        })
+      : null,
+  );
+
+  const projNameMap = useMemo(() => new Map(orgProjects.map((p) => [p.id, p.name])), [orgProjects]);
+  const projSlugMap = useMemo(() => new Map(orgProjects.map((p) => [p.id, p.slug])), [orgProjects]);
+
+  const allowedTypes = useMemo(() => new Set(activeFilterMeta.pageTypes.split(",")), [activeFilterMeta.pageTypes]);
+  const docItems = useMemo(() => {
+    if (!org) return [];
+    return feed.items
+      .filter(
+        (p) =>
+          p.org_id === org.id &&
+          !p.closed_at &&
+          p.page_type !== "requirement" &&
+          (effectiveProjectFilter === "all" || p.project_id === effectiveProjectFilter) &&
+          (docFilter === "all" || allowedTypes.has(p.page_type)),
+      )
+      .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  }, [feed.items, org, effectiveProjectFilter, docFilter, allowedTypes]);
+
+  const lazyIds = useMemo(
+    () => new Set(docItems.filter((p) => p.category === "collect").slice(0, 6).map((p) => p.id)),
+    [docItems],
+  );
 
   if (!org) {
     return (
@@ -95,199 +160,335 @@ function WorkspaceHub() {
     );
   }
 
-  const projName = (id: string) => orgProjects.find((p) => p.id === id)?.name;
   const admin = isAdmin(org);
+  const projectOptions: [string, string][] = [
+    ["all", "全部项目"],
+    ...orgProjects.map((p): [string, string] => [p.id, p.name]),
+  ];
+
+  const handleRefresh = () => {
+    invalidateFeeds();
+    invalidateSummary();
+    invalidateNotifications();
+  };
+
+  // 0 项目工作区：保留创建首个项目门控引导
+  if (!mine.error && mine.data && !hasProjects) {
+    return (
+      <div className="grid gap-6 max-sm:gap-5">
+        <header className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="min-w-0">
+            <p className="text-[12px] font-medium text-faint">工作区 · {ROLE_LABEL[org.my_role]}</p>
+            <h1 className="mt-0.5 text-[28px] leading-tight font-semibold tracking-[-0.025em] text-foreground [overflow-wrap:anywhere] sm:text-[32px] max-sm:text-[24px]">
+              {org.name}
+            </h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Link to={orgManageHref(org.slug, "members")} className={GHOST_CAPSULE}>成员与权限</Link>
+            <Link to={orgManageHref(org.slug, "settings")} className={GHOST_CAPSULE}>管理工作区</Link>
+            {admin && <IslandButton label="新建项目" onClick={() => setCreating(true)} />}
+          </div>
+        </header>
+        <div className="bezel-shell p-1.5">
+          <div className="bezel-core flex flex-col items-center gap-4 px-6 py-14 text-center">
+            <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-primary-soft text-primary">
+              <FolderKanban className="size-6 stroke-[1.7]" />
+            </span>
+            <div className="grid max-w-md gap-2">
+              <h2 className="text-[19px] font-semibold tracking-[-0.015em]">当前工作区还没有项目，请先创建项目</h2>
+              <p className="text-[13.5px] leading-relaxed text-muted-foreground">
+                创建项目后即可在项目空间下发布 8 类协作文档、管理需求与追踪 BUG。
+              </p>
+            </div>
+            {admin ? (
+              <IslandButton label="创建首个项目" onClick={() => setCreating(true)} className="mt-1" />
+            ) : (
+              <p className="text-[13px] text-muted-foreground">
+                请联系工作区管理员创建项目，或将你授权加入已有项目。
+              </p>
+            )}
+          </div>
+        </div>
+        {creating && admin && (
+          <NewProjectDialog
+            org={org}
+            onClose={() => setCreating(false)}
+            onCreated={(p) => {
+              setCreating(false);
+              navigate(moduleHref("/board", p, "", org));
+            }}
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
-    <div className="grid gap-8 max-sm:gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pt-1">
-        <div className="min-w-0 flex-[1_1_340px]">
-          <p className="text-[12.5px] font-medium tracking-[0.04em] text-faint">
-            工作区空间 · {ROLE_LABEL[org.my_role]}
-          </p>
-          <h1 className="mt-2 text-[36px] leading-[1.08] font-semibold tracking-[-0.03em] text-foreground [overflow-wrap:anywhere] sm:text-[40px] max-sm:text-[30px]">
+    <div className="grid gap-5 max-sm:gap-4">
+      {/* ① 紧凑页头 */}
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.025em] text-foreground [overflow-wrap:anywhere] sm:text-[28px] max-sm:text-[22px]">
             {org.name}
           </h1>
-          <p className="mt-2.5 max-w-[60ch] text-[14px] leading-relaxed text-muted-foreground">
-            工作区统一管理项目与总成员池；文档、需求、BUG 及细粒度权限均归属具体项目
-          </p>
+          <span className="text-[12.5px] font-medium text-faint">
+            {ROLE_LABEL[org.my_role]}{hasProjects ? ` · ${orgProjects.length} 个项目` : ""}
+          </span>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Link to={orgManageHref(org.slug, "members")} className={GHOST_CAPSULE}>成员与权限</Link>
-          <Link to={orgManageHref(org.slug, "groups")} className={GHOST_CAPSULE}>职能群组</Link>
-          <Link to={orgManageHref(org.slug, "projects")} className={GHOST_CAPSULE}>批量转移</Link>
-          {admin && <IslandButton label="新建项目" onClick={() => setCreating(true)} className="ml-1" />}
+          <Link to={orgManageHref(org.slug, "settings")} className={GHOST_CAPSULE}>管理工作区</Link>
+          {admin && <IslandButton label="新建项目" onClick={() => setCreating(true)} className="ml-0.5" />}
         </div>
       </header>
 
-      <section aria-label="工作区项目矩阵" className="grid gap-4">
-        <ErrorBox error={mine.error} />
-        {mine.error ? null : mine.loading && !mine.data ? (
-          <div className="grid gap-5 lg:grid-cols-12" role="status" aria-label="加载项目中">
-            <Skeleton className="h-[244px] rounded-[26px] lg:col-span-7" />
-            <Skeleton className="h-[244px] rounded-[26px] lg:col-span-5" />
-          </div>
-        ) : !hasProjects ? (
-          <div className="bezel-shell p-1.5">
-            <div className="bezel-core flex flex-col items-center gap-4 px-6 py-14 text-center">
-              <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-primary-soft text-primary">
-                <FolderKanban className="size-6 stroke-[1.7]" />
-              </span>
-              <div className="grid max-w-md gap-2">
-                <h2 className="text-[19px] font-semibold tracking-[-0.015em]">当前工作区还没有项目，请先创建项目</h2>
-                <p className="text-[13.5px] leading-relaxed text-muted-foreground">
-                  创建项目后即可在项目空间下发布 8 类协作文档、管理需求与追踪 BUG。
-                </p>
-              </div>
-              {admin ? (
-                <IslandButton label="创建首个项目" onClick={() => setCreating(true)} className="mt-1" />
-              ) : (
-                <p className="text-[13px] text-muted-foreground">
-                  请联系工作区管理员创建项目，或将你授权加入已有项目。
-                </p>
+      <ErrorBox error={mine.error} />
+
+      {/* ② 首屏最顶：待你拍板与处理行动带（含独立口径的需求/BUG待办入口胶囊） */}
+      {hasProjects && (
+        <ActionableStrip
+          orgId={org.id}
+          orgSlug={org.slug}
+          summary={sum}
+          showEmptyBar
+          projects={orgProjects}
+          projectNames={projNameMap}
+          projectSlugs={projSlugMap}
+        />
+      )}
+
+      {/* ③ 首屏核心：跨项目「最新项目文档」实时流 */}
+      {mine.loading && !mine.data ? (
+        <DocListSkeleton rows={6} />
+      ) : hasProjects ? (
+        <section aria-label="最新项目文档" className="grid gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">最新项目文档</h2>
+              {feed.loaded && (
+                <span className="text-[12px] text-faint tabular-nums">
+                  {docItems.length}{feed.cursor ? "+" : ""}
+                </span>
               )}
             </div>
-          </div>
-        ) : (
-          <>
-            <div className="flex items-baseline justify-between gap-2">
-              <div className="flex items-baseline gap-2.5">
-                <h2 className="text-[12px] font-semibold tracking-[0.14em] text-faint">项目大厅</h2>
-                <span className="text-[12px] text-faint/65 tabular-nums">{orgProjects.length}</span>
-              </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {orgProjects.length > 1 && (
+                <NativeSelect<string>
+                  aria-label="筛选项目"
+                  size="sm"
+                  value={effectiveProjectFilter}
+                  onChange={setProjectFilter}
+                  options={projectOptions}
+                  className="h-8 w-auto min-w-[120px] max-w-[180px] rounded-full bg-card/90 text-[12.5px]"
+                />
+              )}
+              <button
+                type="button"
+                aria-label="刷新最新文档"
+                title="刷新"
+                onClick={handleRefresh}
+                className="hit-44 grid size-8 shrink-0 place-items-center rounded-full border border-border/80 bg-card/85 text-muted-foreground outline-none transition-colors hover:bg-card hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/80"
+              >
+                <RefreshCw className={cn("size-3.5", feed.loading && "animate-spin")} />
+              </button>
+              <ViewModeToggle value={viewMode} onChange={setViewMode} />
             </div>
-            <div className="grid gap-5 lg:grid-cols-12">
-              {orgProjects.map((p, i) => {
-                const c = sum?.by_project[p.id];
-                const docsHref = moduleHref("/board", p, "", org);
-                const storiesHref = moduleHref("/stories", p, "", org);
-                const bugsHref = moduleHref("/bugs", p, "", org);
-                const membersHref = projectHref(org.slug, p.slug, "tab=members");
-                const overviewHref = projectHref(org.slug, p.slug);
-                const hasCritical = !!c && c.bugs_critical > 0;
-                const hero = i === 0;
-                const spanCls = hero
-                  ? (orgProjects.length === 1 ? "lg:col-span-12" : "lg:col-span-7")
-                  : i === 1
-                    ? "lg:col-span-5"
-                    : "lg:col-span-6";
-                const dotColor = AVA[i % AVA.length];
+          </div>
+
+          {/* 快速分类过滤胶囊 */}
+          <div className="-my-1 min-w-0 max-w-full overflow-x-auto py-1 [scrollbar-width:none]">
+            <div role="group" aria-label="按文档类型筛选" className="flex w-max items-center gap-1">
+              {HUB_DOC_FILTERS.map((f) => {
+                const active = docFilter === f.key;
                 return (
-                  <article key={p.id} className={cn("bezel-shell min-w-0 p-1.5", spanCls)}>
-                    <div className={cn("bezel-core studio-float group relative flex h-full flex-col justify-between", hero ? "gap-7 p-7 sm:p-8" : "gap-6 p-6")}>
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2.5">
-                            <i
-                              aria-hidden="true"
-                              className="size-2.5 shrink-0 rounded-full"
-                              style={{ background: dotColor, boxShadow: `0 0 0 4px color-mix(in srgb, ${dotColor} 16%, transparent)` }}
-                            />
-                            <span className="truncate text-[12px] font-medium text-faint">
-                              {p.via_org ? "工作区管理员" : ROLE_LABEL[p.role]}
-                            </span>
-                          </div>
-                          <h3 className="mt-2">
-                            <Link
-                              to={docsHref}
-                              title={p.name}
-                              className={cn(
-                                "block truncate font-semibold tracking-[-0.02em] text-foreground transition-colors hover:text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/80",
-                                hero ? "text-[22px] leading-tight sm:text-[24px]" : "text-[18px] leading-snug sm:text-[19px]",
-                              )}
-                            >
-                              {p.name}
-                            </Link>
-                          </h3>
-                        </div>
-                        <Link
-                          to={docsHref}
-                          aria-label={`进入 ${p.name}`}
-                          className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary outline-none transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 focus-visible:ring-[3px] focus-visible:ring-ring/80"
-                        >
-                          <ArrowUpRight className="size-4" />
-                        </Link>
-                      </div>
-
-                      <div className={cn("grid grid-cols-3", hero ? "gap-6 sm:gap-8" : "gap-4")}>
-                        <Link
-                          to={docsHref}
-                          className="group/stat flex min-w-0 flex-col gap-1.5 rounded-[12px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/80"
-                        >
-                          <b className={cn("leading-none font-semibold tracking-tight text-foreground transition-colors group-hover/stat:text-primary tabular-nums", hero ? "text-[28px] sm:text-[30px]" : "text-[24px]")}>
-                            {c ? c.pages : "—"}
-                          </b>
-                          <span className="truncate text-[12px] font-medium text-faint transition-colors group-hover/stat:text-foreground">项目文档</span>
-                        </Link>
-
-                        <Link
-                          to={storiesHref}
-                          className="group/stat flex min-w-0 flex-col gap-1.5 rounded-[12px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/80"
-                        >
-                          <b className={cn("leading-none font-semibold tracking-tight text-foreground transition-colors group-hover/stat:text-primary tabular-nums", hero ? "text-[28px] sm:text-[30px]" : "text-[24px]")}>
-                            {c ? c.stories_open : "—"}
-                          </b>
-                          <span className="truncate text-[12px] font-medium text-faint transition-colors group-hover/stat:text-foreground">需求</span>
-                        </Link>
-
-                        <Link
-                          to={bugsHref}
-                          className="group/stat flex min-w-0 flex-col gap-1.5 rounded-[12px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/80"
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <b className={cn("leading-none font-semibold tracking-tight transition-colors group-hover/stat:text-primary tabular-nums", hero ? "text-[28px] sm:text-[30px]" : "text-[24px]", hasCritical ? "text-coral-ink" : "text-foreground")}>
-                              {c ? c.bugs_open : "—"}
-                            </b>
-                            {hasCritical && (
-                              <span title={`致命 Bug ${c.bugs_critical} 个`} className="relative flex size-2.5 shrink-0 items-center justify-center">
-                                <span className="absolute inline-flex size-full animate-ping rounded-full bg-coral opacity-70" />
-                                <span className="relative inline-flex size-2 rounded-full bg-coral" />
-                              </span>
-                            )}
-                          </span>
-                          <span className="truncate text-[12px] font-medium text-faint transition-colors group-hover/stat:text-foreground">
-                            {hasCritical ? `BUG · 致命 ${c.bugs_critical}` : "BUG"}
-                          </span>
-                        </Link>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
-                        {c && c.todo > 0 ? (
-                          <Link
-                            to={overviewHref}
-                            className="font-medium text-primary outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/80"
-                          >
-                            <b className="font-semibold tabular-nums">{c.todo}</b> 项等你处理
-                          </Link>
-                        ) : (
-                          <span className="text-faint/75">{c ? "当前无待办" : "…"}</span>
-                        )}
-                        <span className="flex items-center gap-2 text-faint">
-                          <Link
-                            to={membersHref}
-                            className="transition-colors hover:text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/80"
-                          >
-                            成员权限
-                          </Link>
-                          <span aria-hidden="true" className="opacity-40">·</span>
-                          <Link
-                            to={overviewHref}
-                            className="transition-colors hover:text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/80"
-                          >
-                            概览
-                          </Link>
-                        </span>
-                      </div>
-                    </div>
-                  </article>
+                  <button
+                    key={f.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setDocFilter(f.key)}
+                    className={cn(
+                      "hit-44 inline-flex h-7.5 shrink-0 items-center rounded-full px-3 text-[12.5px] whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/80",
+                      active
+                        ? "bg-card font-semibold text-foreground shadow-[0_1px_6px_rgb(20_23_43/0.08),0_0_0_1px_rgb(74_92_240/0.2)]"
+                        : "font-medium text-muted-foreground hover:bg-card/65 hover:text-foreground",
+                    )}
+                  >
+                    {f.label}
+                  </button>
                 );
               })}
             </div>
-          </>
-        )}
-      </section>
+          </div>
 
-      {hasProjects && <WorkspaceFollowUps orgId={org.id} feed={feed} projName={projName} />}
+          <ErrorBox error={feed.error} />
+
+          {!feed.loaded ? (
+            viewMode === "list" ? (
+              <DocListSkeleton rows={8} />
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label="加载中">
+                {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-[200px] rounded-[22px]" />)}
+              </div>
+            )
+          ) : docItems.length === 0 ? (
+            <div className="studio-card flex flex-col items-center gap-2.5 px-6 py-10 text-center">
+              <p className="text-[13.5px] text-muted-foreground">
+                {docFilter !== "all" || effectiveProjectFilter !== "all"
+                  ? "当前筛选条件下没有未归档的项目文档。"
+                  : "还没有项目文档。Agent 通过 MCP 发布后会实时出现在这里。"}
+              </p>
+              {(docFilter !== "all" || effectiveProjectFilter !== "all") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDocFilter("all");
+                    setProjectFilter("all");
+                  }}
+                  className="hit-44 rounded-full bg-primary-soft px-3.5 py-1.5 text-[12.5px] font-semibold text-primary outline-none transition-colors hover:bg-primary/15 focus-visible:ring-[3px] focus-visible:ring-ring/80"
+                >
+                  查看全部文档
+                </button>
+              )}
+            </div>
+          ) : viewMode === "list" ? (
+            <CompactDocList
+              items={docItems}
+              orgSlug={org.slug}
+              now={now}
+              showProject
+              projectNames={projNameMap}
+              projectSlugs={projSlugMap}
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {docItems.map((p) => (
+                <Card
+                  key={p.id}
+                  p={p}
+                  todo={isTodo(p, now)}
+                  project={p.project_name ?? projNameMap.get(p.project_id)}
+                  now={now}
+                  lazy={lazyIds.has(p.id)}
+                  featured={false}
+                />
+              ))}
+            </div>
+          )}
+
+          {feed.cursor && (
+            <div className="flex justify-center pt-1">
+              <button
+                type="button"
+                disabled={feed.loading}
+                onClick={() => void feed.more()}
+                className="hit-44 inline-flex h-8 items-center rounded-full border border-border/80 bg-card px-4 text-[12.5px] font-medium text-muted-foreground outline-none transition-colors hover:border-primary/35 hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/80 disabled:opacity-50"
+              >
+                {feed.loading ? "加载中…" : "加载更多文档"}
+              </button>
+            </div>
+          )}
+        </section>
+      ) : null}
+
+      {/* ④ 项目快速入口：紧凑横向项目卡片网格 */}
+      {hasProjects && (
+        <section aria-label="项目快速入口" className="grid gap-3 pt-1">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-baseline gap-2">
+              <h2 className="text-[13px] font-semibold tracking-[0.04em] text-faint">项目快速入口</h2>
+              <span className="text-[12px] text-faint/70 tabular-nums">{orgProjects.length}</span>
+            </div>
+            <Link
+              to={orgManageHref(org.slug, "projects")}
+              className="rounded-full px-2.5 py-1 text-[12px] font-medium text-muted-foreground outline-none transition-colors hover:bg-card/85 hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/80"
+            >
+              管理全部项目
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {orgProjects.map((p, i) => {
+              const c = sum?.by_project[p.id];
+              const docsHref = moduleHref("/board", p, "", org);
+              const storiesHref = moduleHref("/stories", p, "", org);
+              const bugsHref = moduleHref("/bugs", p, "", org);
+              const hasCritical = !!c && c.bugs_critical > 0;
+              const dotColor = AVA[i % AVA.length];
+              return (
+                <article
+                  key={p.id}
+                  className="studio-card studio-float group relative flex min-w-0 flex-col justify-between gap-2.5 p-3.5 sm:p-4"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <i
+                      aria-hidden="true"
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ background: dotColor }}
+                    />
+                    <Link
+                      to={docsHref}
+                      title={p.name}
+                      className="min-w-0 flex-1 truncate text-[14px] font-semibold text-foreground outline-none transition-colors hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/80"
+                    >
+                      {p.name}
+                    </Link>
+                    {c && c.todo > 0 ? (
+                      <span
+                        title={`${c.todo} 项等你处理`}
+                        className="shrink-0 rounded-full bg-coral-soft px-2 py-0.5 text-[11px] font-semibold text-coral-ink tabular-nums"
+                      >
+                        待办 {c.todo}
+                      </span>
+                    ) : (
+                      <Link
+                        to={docsHref}
+                        aria-label={`进入 ${p.name}`}
+                        className="shrink-0 text-faint transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary outline-none"
+                      >
+                        <ArrowUpRight className="size-3.5" />
+                      </Link>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted-foreground tabular-nums">
+                    <Link
+                      to={docsHref}
+                      className="outline-none transition-colors hover:text-primary focus-visible:ring-[2px] focus-visible:ring-ring/80"
+                    >
+                      文档 <b className="font-semibold text-foreground">{c ? c.pages : "—"}</b>
+                    </Link>
+                    <span aria-hidden="true" className="text-border">·</span>
+                    <Link
+                      to={storiesHref}
+                      className="outline-none transition-colors hover:text-primary focus-visible:ring-[2px] focus-visible:ring-ring/80"
+                    >
+                      需求 <b className="font-semibold text-foreground">{c ? c.stories_open : "—"}</b>
+                    </Link>
+                    <span aria-hidden="true" className="text-border">·</span>
+                    <Link
+                      to={bugsHref}
+                      className={cn(
+                        "inline-flex items-center gap-1 outline-none transition-colors hover:text-primary focus-visible:ring-[2px] focus-visible:ring-ring/80",
+                        hasCritical && "text-coral-ink",
+                      )}
+                    >
+                      <span>BUG</span>
+                      <b className={cn("font-semibold", hasCritical ? "text-coral-ink" : "text-foreground")}>
+                        {c ? c.bugs_open : "—"}
+                      </b>
+                      {hasCritical && (
+                        <span
+                          aria-label={`致命 Bug ${c.bugs_critical} 个`}
+                          title={`致命 Bug ${c.bugs_critical} 个`}
+                          className="size-1.5 shrink-0 rounded-full bg-coral"
+                        />
+                      )}
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {creating && admin && (
         <NewProjectDialog
@@ -314,7 +515,7 @@ export function Dashboard({ projectId }: { projectId?: string }) {
   );
   // 同一份列表：全部类型（待办、项目动态）与看板类型（最新看板），都按当前组织 / 项目收窄
   const feed = useFeed(org ? feedPath({ orgId: org.id, projectId: pid }) : null);
-  const board = useFeed(org ? feedPath({ orgId: org.id, projectId: pid, board: true }) : null);
+  const board = useFeed(org ? feedPath({ orgId: org.id, projectId: pid, board: true, state: "active", sort: "updated_at" }) : null);
   const orgProjects = projects.filter((p) => p.org.id === org?.id);
   const projName = (id: string) => (pid ? undefined : orgProjects.find((p) => p.id === id)?.name);
   const href = (path: string, extra = "") => moduleHref(path, project, extra, org);
@@ -628,48 +829,6 @@ function Todo({ projectId, feed, projName }: { projectId: string | undefined; fe
   return <TodoView items={items} error={error} total={total} byPage={byPage} />;
 }
 
-/** 工作区展厅下方「等我处理 & @我的」：无内容时合并为一句轻盈松弛提示，有内容时采用无表格线悬浮条目流 */
-function WorkspaceFollowUps({ orgId, feed, projName }: { orgId: string; feed: Feed; projName: (id: string) => string | undefined }) {
-  const now = useNow();
-  const todo = useTodoItems(undefined, feed, projName, now);
-  const todoTotal = useSummary(orgId)?.todo.total;
-  const byPage = useMentionMap(orgId);
-  const mentions = useNotifList(true);
-
-  const todoLoaded = todo.items !== null || !!todo.error;
-  const mentionsLoaded = mentions.items !== null || !!mentions.error;
-  const hasTodo = !!todo.error || (todo.items !== null && todo.items.length > 0) || (todoTotal ?? 0) > 0;
-  const hasMentions = !!mentions.error || (mentions.items !== null && (mentions.items.length > 0 || !!mentions.next));
-
-  if (!todoLoaded && !mentionsLoaded) {
-    return (
-      <div className="grid gap-5 min-[1280px]:grid-cols-[minmax(0,1fr)_400px] min-[1536px]:grid-cols-[minmax(0,1fr)_440px]" aria-label="加载工作区动态中">
-        <Skeleton className="h-[116px] rounded-[22px]" />
-        <Skeleton className="h-[116px] rounded-[22px]" />
-      </div>
-    );
-  }
-
-  if (todoLoaded && mentionsLoaded && !hasTodo && !hasMentions) {
-    return (
-      <div className="studio-card flex items-center gap-3 px-6 py-4 text-[13.5px] text-muted-foreground">
-        <Sparkles aria-hidden="true" className="size-4 shrink-0 stroke-[1.6] text-primary/75" />
-        <span>当前工作区一切井然有序，暂无待你处理的事项</span>
-      </div>
-    );
-  }
-
-  const showTodo = hasTodo || !todoLoaded;
-  const showMentions = hasMentions || !mentionsLoaded;
-
-  return (
-    <div className={cn("grid items-start gap-5 max-sm:gap-3", showTodo && showMentions && "min-[1280px]:grid-cols-[minmax(0,1fr)_400px] min-[1536px]:grid-cols-[minmax(0,1fr)_440px]")}>
-      {showTodo && <TodoView items={todo.items} error={todo.error} total={todoTotal} byPage={byPage} />}
-      {showMentions && <MentionsView l={mentions} />}
-    </div>
-  );
-}
-
 /** 最近发布或更新的项目文档页面（不含需求、不含已关闭） */
 function LatestBoard({ items, error, projName, more }: { items: Page[] | null; error: unknown; projName: (id: string) => string | undefined; more: string }) {
   const org = useOrg();
@@ -691,7 +850,7 @@ function LatestBoard({ items, error, projName, more }: { items: Page[] | null; e
                 <Link to={pageHref(p.org_slug ?? org?.slug, projSlug, p.id)} className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3", rowCls)}>
                   <span className="truncate text-[14px] font-medium">{p.title}</span>
                   <span className="text-[12px] whitespace-nowrap text-faint tabular-nums">{fmtRel(p.updated_at, now)}</span>
-                  <small className="col-span-2 truncate text-[12px] text-faint">{[PAGE_TYPE_LABEL[p.page_type] ?? p.page_type, projName(p.project_id), p.version > 1 && `第 ${p.version} 版`].filter(Boolean).join(" · ")}</small>
+                  <small className="col-span-2 truncate text-[12px] text-faint">{[PAGE_TYPE_LABEL[p.page_type] ?? p.page_type, p.project_name ?? projName(p.project_id), p.version > 1 && `第 ${p.version} 版`].filter(Boolean).join(" · ")}</small>
                 </Link>
               </li>
               );

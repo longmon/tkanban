@@ -1118,3 +1118,276 @@ async fn canonical_urls_and_share_link_red_line() {
     assert!(pw_view["page"]["project"].get("slug").is_none());
     assert!(pw_view["page"].get("url").is_none());
 }
+
+#[tokio::test]
+async fn list_pages_project_name_sort_state_and_validation() {
+    let h = H::new().await;
+    let owner = register(&h, "sort-owner@example.com").await;
+    let viewer = register(&h, "sort-viewer@example.com").await;
+    let org = create_org(&h, &owner, "sort-org").await;
+    join_org(&h, &owner, &org, &viewer, "member").await;
+
+    let alpha = s(
+        &h.req(&owner, "POST", &format!("/api/orgs/{org}/projects"), Some(json!({ "name": "Alpha 项目", "slug": "alpha" })))
+            .await
+            .ok(201)["id"],
+    );
+    let beta = s(
+        &h.req(&owner, "POST", &format!("/api/orgs/{org}/projects"), Some(json!({ "name": "Beta 项目", "slug": "beta" })))
+            .await
+            .ok(201)["id"],
+    );
+    add_project_member(&h, &owner, &alpha, &viewer, "viewer").await;
+    add_project_member(&h, &owner, &beta, &viewer, "viewer").await;
+
+    let a = publish_with(
+        &h,
+        &owner,
+        json!({ "project_id": alpha, "title": "页面 A", "kind": "openui", "page_type": "report", "content": "root = Stack([])", "visibility": "project" }),
+    )
+    .await;
+    let b = publish_with(
+        &h,
+        &owner,
+        json!({ "project_id": beta, "title": "页面 B", "kind": "openui", "page_type": "report", "content": "root = Stack([])", "visibility": "project" }),
+    )
+    .await;
+    let c = publish_with(
+        &h,
+        &owner,
+        json!({ "project_id": beta, "title": "页面 C", "kind": "openui", "page_type": "report", "content": "root = Stack([])", "visibility": "project" }),
+    )
+    .await;
+
+    // 跨项目返回 project_name
+    let cross = h.req(&owner, "GET", &format!("/api/pages?org_id={org}"), None).await.ok(200);
+    let items = cross["items"].as_array().unwrap();
+    let find = |id: &str| items.iter().find(|x| s(&x["id"]) == id).unwrap();
+    assert_eq!(find(&a)["project_name"], "Alpha 项目");
+    assert_eq!(find(&b)["project_name"], "Beta 项目");
+    assert_eq!(find(&c)["project_name"], "Beta 项目");
+
+    // 更新页面 A 内容（新版本），默认 sort 仍按 id DESC（C, B, A），sort=updated_at 则 A 排在 B、C 前面
+    h.req(&owner, "PATCH", &format!("/api/pages/{a}"), Some(json!({ "content": "root = Stack([Text(\"v2\")])" }))).await.ok(200);
+    // 让 B 与 C 拥有完全相同的 updated_at，验证按 id DESC 稳定破平局
+    sqlx::query("UPDATE pages SET updated_at = now() - interval '10 minutes' WHERE id IN ($1::uuid, $2::uuid)")
+        .bind(&b)
+        .bind(&c)
+        .execute(&h.db)
+        .await
+        .unwrap();
+
+    let ids = |v: &Value| v["items"].as_array().unwrap().iter().map(|x| s(&x["id"])).collect::<Vec<_>>();
+    assert_eq!(ids(&h.req(&owner, "GET", &format!("/api/pages?org_id={org}"), None).await.ok(200)), vec![c.clone(), b.clone(), a.clone()]);
+    assert_eq!(
+        ids(&h.req(&owner, "GET", &format!("/api/pages?org_id={org}&sort=created_at"), None).await.ok(200)),
+        vec![c.clone(), b.clone(), a.clone()]
+    );
+    assert_eq!(
+        ids(&h.req(&owner, "GET", &format!("/api/pages?org_id={org}&sort=updated_at"), None).await.ok(200)),
+        vec![a.clone(), c.clone(), b.clone()]
+    );
+
+    // limit=1 + next_cursor 逐页翻完整，无重复无遗漏
+    let mut cursor: Option<String> = None;
+    let mut walked = vec![];
+    loop {
+        let path = match &cursor {
+            Some(cur) => format!("/api/pages?org_id={org}&sort=updated_at&limit=1&cursor={cur}"),
+            None => format!("/api/pages?org_id={org}&sort=updated_at&limit=1"),
+        };
+        let res = h.req(&owner, "GET", &path, None).await.ok(200);
+        let page_ids = ids(&res);
+        assert_eq!(page_ids.len(), 1);
+        walked.extend(page_ids);
+        cursor = res["next_cursor"].as_str().map(str::to_string);
+        if cursor.is_none() {
+            break;
+        }
+    }
+    assert_eq!(walked, vec![a.clone(), c.clone(), b.clone()]);
+
+    // state=active / closed 过滤（已关闭页仍受权限约束）
+    h.req(&owner, "POST", &format!("/api/pages/{b}/close"), None).await.ok(200);
+    assert_eq!(ids(&h.req(&owner, "GET", &format!("/api/pages?org_id={org}&state=active"), None).await.ok(200)), vec![c.clone(), a.clone()]);
+    assert_eq!(ids(&h.req(&owner, "GET", &format!("/api/pages?org_id={org}&state=closed"), None).await.ok(200)), vec![b.clone()]);
+    assert_eq!(
+        ids(&h.req(&owner, "GET", &format!("/api/pages?org_id={org}&state=all"), None).await.ok(200)),
+        vec![c.clone(), b.clone(), a.clone()]
+    );
+    assert!(ids(&h.req(&viewer, "GET", &format!("/api/pages?org_id={org}&state=closed"), None).await.ok(200)).is_empty());
+
+    // 非法参数统一返回 400 validation_failed
+    for bad in [
+        format!("/api/pages?org_id={org}&sort=title"),
+        format!("/api/pages?org_id={org}&state=archived"),
+        format!("/api/pages?org_id={org}&sort=updated_at&cursor={a}"),
+        format!("/api/pages?org_id={org}&sort=updated_at&cursor=not_a_cursor"),
+        format!("/api/pages?org_id={org}&cursor=not-a-uuid"),
+        format!("/api/pages?org_id={org}&actionable=true&cursor=bad_cursor"),
+    ] {
+        let r = h.req(&owner, "GET", &bad, None).await;
+        assert_eq!((r.status, r.code()), (400, "validation_failed".into()), "GET {bad}: {}", r.text());
+    }
+}
+
+#[tokio::test]
+async fn list_pages_actionable_breaks_truncation_and_isolates_items() {
+    let h = H::new().await;
+    let owner = register(&h, "act-owner@example.com").await;
+    let pm = register(&h, "act-pm@example.com").await;
+    let dev = register(&h, "act-dev@example.com").await;
+    let stranger = register(&h, "act-stranger@example.com").await;
+    let other_owner = register(&h, "act-other@example.com").await;
+    let org = create_org(&h, &owner, "act-org").await;
+    for u in [&pm, &dev, &stranger] {
+        join_org(&h, &owner, &org, u, "member").await;
+    }
+    let proj = s(
+        &h.req(&owner, "POST", &format!("/api/orgs/{org}/projects"), Some(json!({ "name": "核心研发", "slug": "core" })))
+            .await
+            .ok(201)["id"],
+    );
+    add_project_member(&h, &owner, &proj, &pm, "editor").await;
+    add_project_member(&h, &owner, &proj, &dev, "viewer").await;
+
+    let other_org = create_org(&h, &other_owner, "act-other-org").await;
+    let other_proj = create_project(&h, &other_owner, &other_org, "op").await;
+    publish_with(
+        &h,
+        &other_owner,
+        json!({ "project_id": other_proj, "title": "他组织投票", "kind": "openui", "page_type": "vote", "content": "root = Stack([])", "visibility": "project" }),
+    )
+    .await;
+
+    // 1. 先建投票页 V1（+48h 截止）
+    let v1_close = (chrono::Utc::now() + chrono::Duration::hours(48)).to_rfc3339();
+    let v1 = publish_with(
+        &h,
+        &pm,
+        json!({ "project_id": proj, "title": "V1 投票", "kind": "openui", "page_type": "vote", "content": "root = Stack([])", "visibility": "project", "closes_at": v1_close }),
+    )
+    .await;
+    // 2. 再建 35 篇普通报告，制造首屏截断
+    for i in 0..35 {
+        publish_with(
+            &h,
+            &pm,
+            json!({ "project_id": proj, "title": format!("报告 {i}"), "kind": "openui", "page_type": "report", "content": "root = Stack([])", "visibility": "project" }),
+        )
+        .await;
+    }
+    // 3. 再建截止时间更早的投票页 V0（+2h 截止）
+    let v0_close = (chrono::Utc::now() + chrono::Duration::hours(2)).to_rfc3339();
+    let v0 = publish_with(
+        &h,
+        &pm,
+        json!({ "project_id": proj, "title": "V0 紧急投票", "kind": "openui", "page_type": "vote", "content": "root = Stack([])", "visibility": "project", "closes_at": v0_close }),
+    )
+    .await;
+    // 4. 干扰项：无截止表单 F1、已过期投票、已暂停收集投票、已关闭投票、仅他组可见投票、Story、Bug
+    let f1 = publish_with(
+        &h,
+        &pm,
+        json!({ "project_id": proj, "title": "F1 收集表", "kind": "openui", "page_type": "general", "content": "root = Stack([])", "visibility": "project" }),
+    )
+    .await;
+    let expired = publish_with(
+        &h,
+        &pm,
+        json!({ "project_id": proj, "title": "已过期投票", "kind": "openui", "page_type": "vote", "content": "root = Stack([])", "visibility": "project" }),
+    )
+    .await;
+    sqlx::query("UPDATE pages SET closes_at = now() - interval '1 hour' WHERE id = $1::uuid").bind(&expired).execute(&h.db).await.unwrap();
+    publish_with(
+        &h,
+        &pm,
+        json!({ "project_id": proj, "title": "暂停收集", "kind": "openui", "page_type": "vote", "content": "root = Stack([])", "visibility": "project", "accept_responses": false }),
+    )
+    .await;
+    let closed_v = publish_with(
+        &h,
+        &pm,
+        json!({ "project_id": proj, "title": "已关闭投票", "kind": "openui", "page_type": "vote", "content": "root = Stack([])", "visibility": "project" }),
+    )
+    .await;
+    h.req(&pm, "POST", &format!("/api/pages/{closed_v}/close"), None).await.ok(200);
+    let grp = create_group(&h, &owner, &org, "private-g").await;
+    publish_with(
+        &h,
+        &pm,
+        json!({ "project_id": proj, "title": "群组投票", "kind": "openui", "page_type": "vote", "content": "root = Stack([])", "visibility": "groups", "group_ids": [grp] }),
+    )
+    .await;
+    // 混入 1 条需求（Story）与 1 条 Bug，都指派给 dev
+    publish_with(
+        &h,
+        &pm,
+        json!({ "project_id": proj, "title": "待认领需求", "kind": "openui", "page_type": "requirement", "visibility": "project",
+                "story": { "body": "正文", "assignees": { "users": ["act-dev@example.com"] } } }),
+    )
+    .await;
+    h.req(&owner, "POST", &format!("/api/projects/{proj}/bugs"), Some(json!({ "title": "指派 Bug", "assignee_ids": [dev.user_id] })))
+        .await
+        .ok(201);
+
+    let ids = |v: &Value| v["items"].as_array().unwrap().iter().map(|x| s(&x["id"])).collect::<Vec<_>>();
+    // dev 的 actionable=true：V0 第 1、V1 第 2、F1 第 3；所有报告、需求、Bug、过期/暂停/关闭/不可见投票均不出现
+    let res = h.req(&dev, "GET", &format!("/api/pages?org_id={org}&actionable=true"), None).await.ok(200);
+    assert_eq!(ids(&res), vec![v0.clone(), v1.clone(), f1.clone()]);
+    assert_eq!(res["items"][0]["project_name"], "核心研发");
+    // 即使附带 item_scope 也不会把需求或 Bug 混入 actionable
+    for scope in ["requirements", "bugs"] {
+        let scoped = h.req(&dev, "GET", &format!("/api/pages?org_id={org}&actionable=true&item_scope={scope}"), None).await.ok(200);
+        assert!(ids(&scoped).is_empty(), "item_scope={scope} leaked into actionable");
+    }
+    assert!(ids(&h.req(&dev, "GET", &format!("/api/pages?org_id={org}&actionable=true&state=closed"), None).await.ok(200)).is_empty());
+
+    // actionable=true 游标翻页（有截止时间 -> NULL 截止时间）
+    let p1 = h.req(&dev, "GET", &format!("/api/pages?org_id={org}&actionable=true&limit=2"), None).await.ok(200);
+    assert_eq!(ids(&p1), vec![v0.clone(), v1.clone()]);
+    let cur1 = s(&p1["next_cursor"]);
+    let p2 = h.req(&dev, "GET", &format!("/api/pages?org_id={org}&actionable=true&limit=2&cursor={cur1}"), None).await.ok(200);
+    assert_eq!(ids(&p2), vec![f1.clone()]);
+    assert!(p2["next_cursor"].is_null());
+
+    // 提交 V1 后自动消失；V1 升到 v2 后重新出现
+    h.req(&dev, "POST", &format!("/api/pages/{v1}/responses"), Some(json!({ "data": { "pick": "A" } }))).await.ok(201);
+    assert_eq!(ids(&h.req(&dev, "GET", &format!("/api/pages?org_id={org}&actionable=true"), None).await.ok(200)), vec![v0.clone(), f1.clone()]);
+    h.req(&pm, "PATCH", &format!("/api/pages/{v1}"), Some(json!({ "content": "root = Stack([Text(\"v2\")])" }))).await.ok(200);
+    assert_eq!(
+        ids(&h.req(&dev, "GET", &format!("/api/pages?org_id={org}&actionable=true"), None).await.ok(200)),
+        vec![v0.clone(), v1.clone(), f1.clone()]
+    );
+
+    // 任务树：my_todo 命中 -> 提交评审后离开执行人进入评审人 -> 审批通过后离开评审人
+    let tree = publish_with(
+        &h,
+        &pm,
+        json!({
+            "project_id": proj, "title": "发布任务树", "kind": "openui", "page_type": "task_tree", "visibility": "project",
+            "tasks": [{ "key": "t1", "title": "执行联调", "assignee": "act-dev@example.com" }],
+            "reviewers": { "users": ["act-pm@example.com"] }
+        }),
+    )
+    .await;
+    let tasks_res = h.req(&pm, "GET", &format!("/api/pages/{tree}/tasks"), None).await.ok(200);
+    let t1 = s(&tasks_res["tasks"][0]["id"]);
+    assert!(ids(&h.req(&dev, "GET", &format!("/api/pages?org_id={org}&actionable=true"), None).await.ok(200)).contains(&tree));
+    assert!(!ids(&h.req(&pm, "GET", &format!("/api/pages?org_id={org}&actionable=true"), None).await.ok(200)).contains(&tree));
+
+    h.req(&dev, "PATCH", &format!("/api/tasks/{t1}"), Some(json!({ "status": "in_review" }))).await.ok(200);
+    assert!(!ids(&h.req(&dev, "GET", &format!("/api/pages?org_id={org}&actionable=true"), None).await.ok(200)).contains(&tree));
+    let pm_act = h.req(&pm, "GET", &format!("/api/pages?org_id={org}&actionable=true"), None).await.ok(200);
+    let pm_tree = pm_act["items"].as_array().unwrap().iter().find(|x| s(&x["id"]) == tree).expect("tree should be actionable for reviewer");
+    assert_eq!(pm_tree["task_stats"]["my_review"], 1);
+
+    h.req(&pm, "PATCH", &format!("/api/tasks/{t1}"), Some(json!({ "status": "done" }))).await.ok(200);
+    assert!(!ids(&h.req(&pm, "GET", &format!("/api/pages?org_id={org}&actionable=true"), None).await.ok(200)).contains(&tree));
+
+    // 权限隔离：同组织非项目成员与其他组织用户均不可见本组织数据
+    for q in ["actionable=true", "sort=updated_at", "state=active"] {
+        assert!(ids(&h.req(&stranger, "GET", &format!("/api/pages?org_id={org}&{q}"), None).await.ok(200)).is_empty(), "stranger leaked on {q}");
+        assert!(ids(&h.req(&other_owner, "GET", &format!("/api/pages?org_id={org}&{q}"), None).await.ok(200)).is_empty(), "other_owner leaked on {q}");
+    }
+}

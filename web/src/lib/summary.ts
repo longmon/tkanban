@@ -3,9 +3,20 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { get, qs } from "../api";
 
+export type BoardTypeCounts = {
+  report: number;
+  diagram: number;
+  book: number;
+  api: number;
+  vote: number;
+  form: number;
+  task: number;
+  closed: number;
+};
+
 export type Summary = {
   todo: { total: number; pages: number; tasks: number; stories: number; bugs: number };
-  board: { pages: number; pages_week: number; collecting: number; mine: number };
+  board: { pages: number; pages_week: number; collecting: number; mine: number; by_type?: BoardTypeCounts };
   stories: { open: number; to_claim: number; to_accept: number; todo: number };
   bugs: { open: number; critical: number; assigned: number; assigned_critical: number; feedback: number };
   by_project: Record<string, { todo: number; pages: number; stories_open: number; stories_todo: number; bugs_open: number; bugs_critical: number }>;

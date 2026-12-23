@@ -31,7 +31,7 @@ export type Page = {
   visibility: Visibility; group_ids: string[];
   accept_responses: boolean; results_visible_to: "managers" | "viewers";
   response_count: number; url: string;
-  org_slug?: string; project_slug?: string;
+  org_slug?: string; project_slug?: string; project_name?: string;
   created_by: UserBrief; created_at: string; updated_at: string;
   can_manage: boolean;
   /** 当前用户是否已提交过（后端未返回时按 false） */

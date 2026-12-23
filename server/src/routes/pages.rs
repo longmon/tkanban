@@ -33,6 +33,7 @@ struct PageListRow {
     org_slug: String,
     project_id: Uuid,
     project_slug: String,
+    project_name: String,
     title: String,
     kind: String,
     page_type: String,
@@ -63,7 +64,7 @@ struct PageListRow {
 /// $1 = 调用者 user_id
 pub(super) fn page_select() -> String {
     format!(
-        "SELECT p.id, p.org_id, o.slug AS org_slug, p.project_id, pr.slug AS project_slug, p.title, p.kind, p.page_type, p.generated_by, p.version, p.visibility, p.accept_responses, p.results_visible_to,
+        "SELECT p.id, p.org_id, o.slug AS org_slug, p.project_id, pr.slug AS project_slug, pr.name AS project_name, p.title, p.kind, p.page_type, p.generated_by, p.version, p.visibility, p.accept_responses, p.results_visible_to,
                 p.response_seq, p.created_by, u.display_name AS creator_name, p.created_at, p.updated_at, p.closes_at, p.summary, p.highlights,
                 p.closed_at, p.created_by = $1 AS is_creator,
                 COALESCE((SELECT array_agg(pg.group_id ORDER BY pg.group_id) FROM page_groups pg
@@ -134,7 +135,7 @@ pub(super) const VISIBLE: &str = "((role IN ('admin', 'editor') OR ((role IS NOT
 impl PageListRow {
     fn json(&self, public_url: &str) -> Value {
         json!({
-            "id": self.id, "org_id": self.org_id, "org_slug": self.org_slug, "project_id": self.project_id, "project_slug": self.project_slug,
+            "id": self.id, "org_id": self.org_id, "org_slug": self.org_slug, "project_id": self.project_id, "project_slug": self.project_slug, "project_name": self.project_name,
             "title": self.title, "kind": self.kind, "version": self.version,
             "page_type": self.page_type, "category": page_category(&self.page_type), "generated_by": self.generated_by,
             "visibility": self.visibility, "group_ids": self.group_ids,
@@ -189,6 +190,75 @@ pub struct ListQuery {
     page_type: Option<String>,
     /// 标题模糊搜索
     q: Option<String>,
+    /// 排序：created_at（默认，按 id DESC）| updated_at
+    sort: Option<String>,
+    /// 状态筛选：all（默认）| active | closed
+    state: Option<String>,
+    /// true：仅返回当前用户待处理的非需求文档（突破首屏截断，按截止时间升序、更新时间倒序）
+    actionable: Option<bool>,
+}
+
+enum ListSort {
+    CreatedAt,
+    UpdatedAt,
+}
+
+fn parse_sort(v: Option<&str>) -> AppResult<ListSort> {
+    match v.unwrap_or("created_at") {
+        "created_at" => Ok(ListSort::CreatedAt),
+        "updated_at" => Ok(ListSort::UpdatedAt),
+        _ => Err(AppError::field("sort", "取值必须是 created_at/updated_at")),
+    }
+}
+
+fn parse_state(v: Option<&str>) -> AppResult<&'static str> {
+    match v.unwrap_or("all") {
+        "all" => Ok(""),
+        "active" => Ok("AND p.closed_at IS NULL"),
+        "closed" => Ok("AND p.closed_at IS NOT NULL"),
+        _ => Err(AppError::field("state", "取值必须是 all/active/closed")),
+    }
+}
+
+fn actionable_sql() -> String {
+    format!(
+        "AND y.page_type <> 'requirement' AND y.closed_at IS NULL AND (y.closes_at IS NULL OR y.closes_at > now())
+         AND ((y.page_type IN ('general', 'vote') AND y.accept_responses AND NOT y.my_submitted)
+              OR (y.page_type = 'task_tree' AND EXISTS (
+                  SELECT 1 FROM tasks ts
+                   WHERE ts.org_id = y.org_id AND ts.page_id = y.id AND ts.deleted_at IS NULL
+                     AND ((ts.assignee_user_id = $1 AND ts.status IN ('todo', 'in_progress'))
+                          OR (ts.status = 'in_review' AND {})))))",
+        tasks::reviewer_sql("y.org_id", "y.id", "$1", "y.role", "y.created_by")
+    )
+}
+
+fn encode_actionable_cursor(r: &PageListRow) -> String {
+    let closes = r.closes_at.map_or_else(|| "none".to_string(), |c| c.timestamp_micros().to_string());
+    format!("{closes}_{}_{}", r.updated_at.timestamp_micros(), r.id)
+}
+
+struct ActionableCursor {
+    closes_at: Option<DateTime<Utc>>,
+    updated_at: DateTime<Utc>,
+    id: Uuid,
+}
+
+fn parse_actionable_cursor(raw: Option<&str>) -> AppResult<Option<ActionableCursor>> {
+    let Some(c) = raw.filter(|s| !s.is_empty()) else { return Ok(None) };
+    let bad = || AppError::field("cursor", "无效游标");
+    let mut parts = c.splitn(3, '_');
+    let closes_s = parts.next().ok_or_else(bad)?;
+    let updated_s = parts.next().ok_or_else(bad)?;
+    let id_s = parts.next().ok_or_else(bad)?;
+    let closes_at = if closes_s == "none" {
+        None
+    } else {
+        Some(DateTime::from_timestamp_micros(closes_s.parse().map_err(|_| bad())?).ok_or_else(bad)?)
+    };
+    let updated_at = DateTime::from_timestamp_micros(updated_s.parse().map_err(|_| bad())?).ok_or_else(bad)?;
+    let id = Uuid::parse_str(id_s).map_err(|_| bad())?;
+    Ok(Some(ActionableCursor { closes_at, updated_at, id }))
 }
 
 pub async fn list_pages(State(st): State<AppState>, c: Caller, Q(page): Q<PageQuery>, Q(q): Q<ListQuery>) -> J {
@@ -204,48 +274,119 @@ pub async fn list_pages(State(st): State<AppState>, c: Caller, Q(page): Q<PageQu
         Some(t) if t.chars().count() > 100 => return Err(AppError::field("q", "长度不能超过 100 字符")),
         t => t.map(|t| format!("%{}%", t.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"))),
     };
-    // ponytail: 跨所有项目扫描再按角色过滤；单用户页面数很大时给 project_id 走索引
-    // 计数只对 LIMIT 之后的当前页行计算
-    // org_id（$10）：p.org_id = $10 ORDER BY id DESC 走 pages_org_id_id_key (org_id, id) 唯一索引
-    let sql = format!(
-        "SELECT x.*, {}, {}, {} FROM (SELECT * FROM ({} WHERE p.deleted_at IS NULL AND m.user_id IS NOT NULL
-             AND ($2::uuid IS NULL OR p.org_id = $2) AND ($3::uuid IS NULL OR {pat_proj})
-             AND ($10::uuid IS NULL OR p.org_id = $10)
-             AND ($4::uuid IS NULL OR {q_proj}) AND ($5::uuid IS NULL OR p.id < $5)
-             AND ($7::text[] IS NULL OR p.page_type = ANY($7))
-             AND ($9::uuid IS NULL OR EXISTS (SELECT 1 FROM requirements rq WHERE rq.page_id=p.id AND rq.org_id=p.org_id AND rq.type_id=$9))
-             AND ($11::text IS NULL OR EXISTS (
-                 SELECT 1 FROM requirements rq JOIN item_types it ON it.id=rq.type_id AND it.org_id=rq.org_id
-                 WHERE rq.page_id=p.id AND rq.org_id=p.org_id
-                   AND CASE WHEN $11='bugs' THEN it.builtin='bug' ELSE it.builtin IS DISTINCT FROM 'bug' END))
-             AND ($8::text IS NULL OR p.title ILIKE $8 ESCAPE '\\')) y
-          WHERE {VISIBLE}
-          ORDER BY id DESC LIMIT $6) x ORDER BY x.id DESC",
-        counts_sql("x"),
-        tasks::task_stats_sql("x"),
-        requirements::req_sql("x"),
-        page_select(),
-        pat_proj = in_project("$3"),
-        q_proj = in_project("$4"),
-    );
-    let rows: Vec<PageListRow> = sqlx::query_as(&sql)
-        .bind(uid)
-        .bind(pat.and_then(|p| p.org_id))
-        .bind(pat.and_then(|p| p.project_id))
-        .bind(q.project_id)
-        .bind(page.cursor_id()?)
-        .bind(page.limit() + 1)
-        .bind(types)
-        .bind(title_q)
-        .bind(q.item_type)
-        .bind(q.org_id)
-        .bind(q.item_scope.map(|scope| match scope {
-            ItemScope::Requirements => "requirements",
-            ItemScope::Bugs => "bugs",
-        }))
-        .fetch_all(&st.db)
-        .await?;
-    let (rows, next) = paginate(rows, page.limit(), |r| r.id.to_string());
+    let sort = parse_sort(q.sort.as_deref())?;
+    let state_cond = parse_state(q.state.as_deref())?;
+    let actionable = q.actionable.unwrap_or(false);
+    let limit = if actionable { page.limit.unwrap_or(50).clamp(1, 50) } else { page.limit() };
+    let item_scope = q.item_scope.map(|scope| match scope {
+        ItemScope::Requirements => "requirements",
+        ItemScope::Bugs => "bugs",
+    });
+    let build_sql = |extra_where: &str, cursor_cond: &str, order_inner: &str, order_outer: &str| {
+        format!(
+            "SELECT x.*, {}, {}, {} FROM (SELECT * FROM ({} WHERE p.deleted_at IS NULL AND m.user_id IS NOT NULL
+                 AND ($2::uuid IS NULL OR p.org_id = $2) AND ($3::uuid IS NULL OR {pat_proj})
+                 AND ($9::uuid IS NULL OR p.org_id = $9)
+                 AND ($4::uuid IS NULL OR {q_proj})
+                 AND ($6::text[] IS NULL OR p.page_type = ANY($6))
+                 AND ($8::uuid IS NULL OR EXISTS (SELECT 1 FROM requirements rq WHERE rq.page_id=p.id AND rq.org_id=p.org_id AND rq.type_id=$8))
+                 AND ($10::text IS NULL OR EXISTS (
+                     SELECT 1 FROM requirements rq JOIN item_types it ON it.id=rq.type_id AND it.org_id=rq.org_id
+                     WHERE rq.page_id=p.id AND rq.org_id=p.org_id
+                       AND CASE WHEN $10='bugs' THEN it.builtin='bug' ELSE it.builtin IS DISTINCT FROM 'bug' END))
+                 AND ($7::text IS NULL OR p.title ILIKE $7 ESCAPE '\\')
+                 {state_cond}) y
+              WHERE {VISIBLE} {extra_where} {cursor_cond}
+              ORDER BY {order_inner} LIMIT $5) x ORDER BY {order_outer}",
+            counts_sql("x"),
+            tasks::task_stats_sql("x"),
+            requirements::req_sql("x"),
+            page_select(),
+            pat_proj = in_project("$3"),
+            q_proj = in_project("$4"),
+        )
+    };
+    let (rows, next) = if actionable {
+        let cur = parse_actionable_cursor(page.cursor.as_deref())?;
+        let extra = actionable_sql();
+        let (cursor_cond, order_in, order_out) = (
+            match &cur {
+                None => "",
+                Some(ActionableCursor { closes_at: Some(_), .. }) => "AND (y.closes_at > $11 OR y.closes_at IS NULL OR (y.closes_at = $11 AND (y.updated_at, y.id) < ($12, $13)))",
+                Some(ActionableCursor { closes_at: None, .. }) => "AND (y.closes_at IS NULL AND (y.updated_at, y.id) < ($11, $12))",
+            },
+            "y.closes_at ASC NULLS LAST, y.updated_at DESC, y.id DESC",
+            "x.closes_at ASC NULLS LAST, x.updated_at DESC, x.id DESC",
+        );
+        let sql = build_sql(&extra, cursor_cond, order_in, order_out);
+        let query = sqlx::query_as::<_, PageListRow>(&sql)
+            .bind(uid)
+            .bind(pat.and_then(|p| p.org_id))
+            .bind(pat.and_then(|p| p.project_id))
+            .bind(q.project_id)
+            .bind(limit + 1)
+            .bind(types)
+            .bind(title_q)
+            .bind(q.item_type)
+            .bind(q.org_id)
+            .bind(item_scope);
+        let rows = match cur {
+            None => query.fetch_all(&st.db).await?,
+            Some(ActionableCursor { closes_at: Some(cur_c), updated_at: cur_u, id: cur_id }) => query.bind(cur_c).bind(cur_u).bind(cur_id).fetch_all(&st.db).await?,
+            Some(ActionableCursor { closes_at: None, updated_at: cur_u, id: cur_id }) => query.bind(cur_u).bind(cur_id).fetch_all(&st.db).await?,
+        };
+        paginate(rows, limit, encode_actionable_cursor)
+    } else {
+        // ponytail: 跨所有项目扫描再按角色过滤；单用户页面数很大时给 project_id 走索引
+        // 计数只对 LIMIT 之后的当前页行计算
+        // org_id（$9）：p.org_id = $9 ORDER BY id DESC 走 pages_org_id_id_key (org_id, id) 唯一索引
+        match sort {
+            ListSort::CreatedAt => {
+                let cur = page.cursor_id()?;
+                let sql = build_sql("", "AND ($11::uuid IS NULL OR y.id < $11)", "y.id DESC", "x.id DESC");
+                let rows: Vec<PageListRow> = sqlx::query_as(&sql)
+                    .bind(uid)
+                    .bind(pat.and_then(|p| p.org_id))
+                    .bind(pat.and_then(|p| p.project_id))
+                    .bind(q.project_id)
+                    .bind(limit + 1)
+                    .bind(types)
+                    .bind(title_q)
+                    .bind(q.item_type)
+                    .bind(q.org_id)
+                    .bind(item_scope)
+                    .bind(cur)
+                    .fetch_all(&st.db)
+                    .await?;
+                paginate(rows, limit, |r| r.id.to_string())
+            }
+            ListSort::UpdatedAt => {
+                let cur = page.cursor_time()?;
+                let sql = build_sql(
+                    "",
+                    "AND ($11::timestamptz IS NULL OR (y.updated_at, y.id) < ($11, $12))",
+                    "y.updated_at DESC, y.id DESC",
+                    "x.updated_at DESC, x.id DESC",
+                );
+                let rows: Vec<PageListRow> = sqlx::query_as(&sql)
+                    .bind(uid)
+                    .bind(pat.and_then(|p| p.org_id))
+                    .bind(pat.and_then(|p| p.project_id))
+                    .bind(q.project_id)
+                    .bind(limit + 1)
+                    .bind(types)
+                    .bind(title_q)
+                    .bind(q.item_type)
+                    .bind(q.org_id)
+                    .bind(item_scope)
+                    .bind(cur.map(|c| c.0))
+                    .bind(cur.map(|c| c.1))
+                    .fetch_all(&st.db)
+                    .await?;
+                paginate(rows, limit, |r| crate::util::time_cursor(&r.updated_at, &r.id))
+            }
+        }
+    };
     Ok(Json(list(rows.iter().map(|r| r.json(&st.cfg.public_url)).collect(), next)))
 }
 

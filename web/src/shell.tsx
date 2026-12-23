@@ -682,28 +682,47 @@ function SideNav({
   const tabParam = useQuery("tab");
   const { org, project, projects, effectiveProject } = useEffectiveProject();
   const counts = useProjectCounts(org?.id, effectiveProject?.id);
-  const feed = useFeed(org && effectiveProject ? feedPath({ orgId: org.id, projectId: effectiveProject.id, board: true }) : null);
+  const projectSum = useSummary(org?.id, effectiveProject?.id);
+  const feed = useFeed(
+    org && effectiveProject
+      ? feedPath({ orgId: org.id, projectId: effectiveProject.id, board: true, state: "active", sort: "updated_at" })
+      : null,
+  );
   const activeKind = useActiveDocKind(route.section);
   const isKbActive = route.section === "kb" || route.section === "kb_new" || route.section === "kb_detail";
   const isDocsPillar = mod === 1 && !isKbActive;
   const [docsExpanded, setDocsExpanded] = useState(true);
   const [creating, setCreating] = useState(false);
 
-  // 与 board.tsx 同源的文档小类实时统计
+  // 优先采用服务端全量 board.by_type 真实计数（与顶部总数严格一致），旧后端无 by_type 时回退列表聚合
+  const byType = projectSum?.board.by_type;
   const docCounts = useMemo(() => {
+    if (byType && projectSum) {
+      return {
+        all: projectSum.board.pages,
+        report: byType.report,
+        diagram: byType.diagram,
+        book: byType.book,
+        api: byType.api,
+        vote: byType.vote,
+        form: byType.form,
+        task: byType.task,
+        closed: byType.closed,
+      } satisfies Partial<Record<DocKind, number>>;
+    }
     const c: Partial<Record<DocKind, number>> = { all: 0 };
     if (!org || !effectiveProject) return c;
     for (const p of feed.items) {
-      if (p.org_id !== org.id || p.project_id !== effectiveProject.id) continue;
+      if (p.org_id !== org.id || p.project_id !== effectiveProject.id || p.page_type === "requirement") continue;
       const k = kindOf(p);
       c[k] = (c[k] ?? 0) + 1;
       if (!p.closed_at) c.all = (c.all ?? 0) + 1;
     }
     return c;
-  }, [feed.items, org, effectiveProject]);
+  }, [byType, projectSum, feed.items, org, effectiveProject]);
 
   const totalDocs = effectiveProject
-    ? (feed.loaded && !feed.cursor ? (docCounts.all ?? 0) : (counts.pages ?? (feed.loaded ? (docCounts.all ?? 0) : undefined)))
+    ? (projectSum?.board.pages ?? counts.pages ?? (feed.loaded ? (docCounts.all ?? 0) : undefined))
     : undefined;
 
   const openSubcats = DOC_SUBCATEGORIES.filter((s) => s.kind !== "closed");
@@ -911,7 +930,7 @@ function SideNav({
                     {renderedSubcats.map((sub) => {
                       const isActive = activeKind === sub.kind;
                       const href = moduleHref("/board", effectiveProject, sub.kind === "all" ? "" : `kind=${encodeURIComponent(sub.kind)}`, org);
-                      const n = feed.loaded && effectiveProject ? (docCounts[sub.kind] ?? 0) : undefined;
+                      const n = effectiveProject && (byType || feed.loaded) ? (docCounts[sub.kind] ?? 0) : undefined;
                       return (
                         <Link
                           key={sub.kind}
